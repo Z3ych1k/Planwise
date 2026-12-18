@@ -193,8 +193,19 @@
     drag.marker?.remove();
     if (!column) return;
     const rect=column.getBoundingClientRect();
-    const minute=Math.round((event.clientY-rect.top-drag.grabY)/30)*30;
+    const pointer=(event.clientY-rect.top)/rect.height*1440;
+    let minute=Math.round((pointer-drag.grabY/rect.height*1440)/30)*30;
     const duration=Number(drag.source.dataset.end)-Number(drag.source.dataset.start);
+    if(drag.source.dataset.entity==='task'){
+      const other=[...column.querySelectorAll('[data-entity="task"].solid')].find(el=>
+        el!==drag.source&&el.dataset.id===drag.source.dataset.id&&
+        Number(el.dataset.start)<=pointer&&pointer<Number(el.dataset.end));
+      if(other){
+        const lo=Number(other.dataset.start),hi=Number(other.dataset.end);
+        const before=column.dataset.date===drag.source.dataset.date?Number(drag.source.dataset.start)<lo:pointer<(lo+hi)/2;
+        minute=before?lo-duration:hi;
+      }
+    }
     if (minute<0 || minute+duration>1440) return;
     drag.target={date:column.dataset.date,start:minute};
     drag.marker=document.createElement('div');

@@ -186,7 +186,7 @@ def create_app(config=None):
     def health():
         with closing(store.connect()) as db:
             db.execute('SELECT 1 FROM users LIMIT 1').fetchone()
-        return jsonify(ok=True, edition='nas', api_version=1, version='0.3.0')
+        return jsonify(ok=True, edition='nas', api_version=1, version='0.3.1')
 
     @app.post('/api/login')
     def login():

@@ -1222,5 +1222,21 @@
   "服務暫時無法處理請求，請重新整理並確認最新資料後再試。": [
     "服务暂时无法处理请求，请刷新并确认最新数据后再试。",
     "The service could not process the request. Refresh and check the latest data before trying again."
+  ],
+  "拆分 / 移動時段": [
+    "拆分 / 移动时段",
+    "Split / move time"
+  ],
+  "選擇要移動的部分": [
+    "选择要移动的部分",
+    "Select the part to move"
+  ],
+  "其餘時段留在原位。移到同一任務旁邊會自動合併。": [
+    "其余时段留在原位。移到同一任务旁边会自动合并。",
+    "Other parts stay in place. Adjacent blocks of this task merge automatically."
+  ],
+  "移到": [
+    "移到",
+    "Move to"
   ]
 }

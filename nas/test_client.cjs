@@ -29,7 +29,7 @@ function boot(cache=snapshot(),query=''){
     setTimeout:(callback,delay)=>{const id=++next;timers.set(id,{callback,delay});return id;},clearTimeout:id=>timers.delete(id),
     fetch:(url,options)=>{calls.push({url,options});return hasReply?Promise.resolve({ok:replyStatus<400,status:replyStatus,json:async()=>{if(reply instanceof Error)throw reply;return reply;}}):new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('aborted'))));}
   });
-  vm.runInContext(source+'\nglobalThis.client={api,sync,change,command,render,isOffline:()=>offline,current:()=>snap};',context);
+  vm.runInContext(source+'\nglobalThis.client={snapJoin,partFields,api,sync,change,command,render,isOffline:()=>offline,current:()=>snap};',context);
   return {client:context.client,nodes,calls,writes,writeButton,
     respond:(data,status=200)=>{reply=data;replyStatus=status;hasReply=true;},advance:ms=>{for(const [id,timer] of timers)if(timer.delay<=ms){timers.delete(id);timer.callback();}},
     flush:()=>new Promise(resolve=>setImmediate(resolve)),timerDelays:()=>[...timers.values()].map(timer=>timer.delay)};
@@ -193,4 +193,18 @@ test('an unreadable save response keeps old data and requires reconnection',asyn
   assert.equal(app.client.current().version,1);
   assert.equal(app.client.isOffline(),true);
   assert.equal(app.writeButton.disabled,true);
+});
+
+test('drop onto either sibling snaps to its facing edge without swallowing time',()=>{
+  const {client}=boot();
+  const a={date:'2026-11-12',task_id:'a',start:540,end:600};
+  const b={...a,start:720,end:750};
+  const c={...b,task_id:'c',start:780,end:840};
+  const blocks=[a,b,c];
+  assert.equal(client.snapJoin(a,a.date,735,720,blocks),660);
+  assert.equal(client.snapJoin(b,a.date,570,570,blocks),600);
+  assert.equal(client.snapJoin(b,a.date,790,780,blocks),780);
+  assert.equal(client.partFields(b),'');
+  assert.match(client.partFields(a),/part_start/);
+  assert.match(client.partFields(a),/part_end/);
 });

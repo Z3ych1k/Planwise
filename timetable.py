@@ -492,6 +492,13 @@ def move_block(state, data, today, not_before=0):
     task = next((t for t in state['tasks'] if t['id'] == source['task_id'] and not t['completed']), None)
     if task is None:
         raise ValueError('找不到這份待做任務。')
+    # Validate against the complete original block before extracting a part.
+    original = source
+    if 'part_start' in data or 'part_end' in data:
+        start, end = clock(field('part_start')), clock(field('part_end'))
+        if not source['start'] <= start < end <= source['end']:
+            raise ValueError('請選擇原安排內至少半小時的連續時段。')
+        source = dict(source, start=start, end=end)
     length = source['end'] - source['start']
     if begin + length > 1440:
         raise ValueError('任務不能拖過午夜；可先分成較短時段。')
@@ -507,5 +514,6 @@ def move_block(state, data, today, not_before=0):
     mapping.update({cell: task['id'] for cell in new_cells})
     state['calendar'] = blocks_from_cells(mapping)
     pins = {cell: ident for cell, ident in cells(state.get('pins', [])).items() if cell not in source_cells}
-    pins.update({cell: task['id'] for cell in new_cells})
+    retained = set(cells([original])) - source_cells
+    pins.update({cell: task['id'] for cell in new_cells | retained})
     state['pins'] = blocks_from_cells(pins)

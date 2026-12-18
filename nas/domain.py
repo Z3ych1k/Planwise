@@ -39,7 +39,9 @@ def apply(state, action, fields, today, cutoff):
     elif action in ('confirm_move', 'keep_plan'):
         decide(state, action, data.get('revision', [''])[0], today)
     else:
-        if action == 'move_block':
+        if action in ('move_block', 'split_block'):
+            if action == 'split_block' and not {'part_start','part_end'} <= data.keys():
+                raise ValueError('請選擇要移動的時段。')
             move_block(state, data, today, cutoff)
         elif action == 'move_event':
             move_occurrence(state, data, today)

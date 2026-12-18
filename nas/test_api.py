@@ -178,6 +178,22 @@ class APITests(unittest.TestCase):
         self.assertEqual(len(occurrences),6)
         self.assertFalse(any(block['date']=='2026-11-12' for block in occurrences))
 
+    def test_split_persists_and_rejoins(self):
+        ident=self.task()
+        day=self.state()['state']['calendar'][0]['date']
+        base=dict(id=ident,source_date=day,new_date=day)
+        response=self.action('split_block',dict(base,source_start='09:00',source_end='11:00',
+            part_start='09:30',part_end='10:00',new_start='12:00'))
+        self.assertEqual(response.status_code,200,response.get_json())
+        other=create_app(dict(self.config,DATABASE=self.store.path)).test_client()
+        self.login(other)
+        def ranges():
+            return [(b['start'],b['end']) for b in self.state(other)['state']['calendar']]
+        self.assertEqual(ranges(),[(540,570),(600,660),(720,750)])
+        response=self.action('move_block',dict(base,source_start='12:00',source_end='12:30',new_start='09:30'))
+        self.assertEqual(response.status_code,200,response.get_json())
+        self.assertEqual(ranges(),[(540,660)])
+
     def test_manual_task_move_keeps_length_and_persists(self):
         ident=self.task(); block=self.state()['state']['calendar'][0]
         response=self.action('move_block',dict(id=ident,source_date=block['date'],source_start='09:00',source_end='11:00',new_date=block['date'],new_start='12:00'))

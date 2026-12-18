@@ -21,3 +21,10 @@
 }
 
 .auth-title{margin-top:18px;font-size:22px}.auth-switch{width:100%;margin-top:14px;font-size:13px}.invite-code{margin:18px 0}.invite-code input{font-family:ui-monospace,monospace;font-size:12px}.invite-list{margin-top:18px}
+
+/* Allow vertical dragging from a task. Empty cells remain scrollable. */
+.block:not(.fixed):not(.work):not(.destination){touch-action:none;user-select:none;-webkit-touch-callout:none}
+.drag-label{position:fixed;z-index:9999;pointer-events:none;background:#354d43;color:white;border-radius:12px;padding:7px;font-size:13px;text-align:center;width:154px;white-space:nowrap}
+.drag-label:empty{display:none}
+.block.dragging small{display:none}
+#move-form label select{display:block;width:100%}

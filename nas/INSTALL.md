@@ -2,16 +2,11 @@
 
 適用 fnOS／x86-64／Docker Compose v2。預設埠 **9473**，網頁和 NAS APK 使用同一 NAS 地址。外出先連 ZeroTier，再使用可到達的 NAS IP。
 
-**已有 0.2.0 容器及資料：先看 [保留資料更新教程](UPGRADE.md)，不要新建另一個專案。** 已啟動新容器但從未建立帳號，直接看第三步「建立管理員」。
+**已有容器及資料：先看 [保留資料更新教程](UPGRADE.md)，不要新建另一個專案。** 已啟動新容器但從未建立帳號，直接看第三步「建立管理員」。
 
 ## 第一步：取得 Compose
 
-開啟 [根目錄 compose.yaml](../compose.yaml)，點 **Raw／原始檔**複製完整內容，或另存為 `compose.yaml`。不要存成 HTML 或 `compose.yaml.txt`。
-
-| 檔案 | 用途 |
-| --- | --- |
-| 根目錄 `compose.yaml` | 單檔部署；建置時從 GitHub 的固定 `nas-v0.3.0-preview` 標籤取得程式，不需其他檔案 |
-| `nas/compose.yaml` | 完整原始碼部署包使用，依賴整個專案，不能只拿這一份 |
+將完整專案解壓至 NAS，保留 .dockerignore、nas/ 及根目錄 Python 檔案。0.3.1 開發版從目前目錄建置，避免誤用舊版遠端標籤。單檔安裝舊版仍可使用 [0.3.0 Release](https://github.com/Z3ych1k/Planwise/releases/tag/nas-v0.3.0-preview)。
 
 第一次建置需要 NAS 能連 GitHub、Docker Hub 和 Python 套件來源。使用中的終端只需連到 NAS。
 
@@ -23,15 +18,15 @@
 
 1. 開啟 **Docker → Compose／專案 → 新增**。
 2. 專案名稱可用 `planwise-nas`，選擇保存專案設定的資料夾。
-3. 貼上第一步根目錄 Compose 的**全部內容**，或選擇你保存的檔案。
+3. 在解壓後的專案根目錄選取 compose.yaml。
 4. 啟動／建置。首次需下載映像和套件；查看建置日誌，等待容器進入「執行中／健康」。
 5. 瀏覽器開啟 `http://NAS的IP:9473/`。例如 NAS 為 `192.168.1.100`，就是 `http://192.168.1.100:9473/`。
 
 能看到登入畫面代表服務已啟動，**不代表帳號已建立**。
 
-### B. NAS 主機終端／SSH，單檔部署
+### B. NAS 主機終端／SSH，完整專案部署
 
-把根目錄 Compose 放入你選好的 NAS 資料夾，`cd` 到該資料夾，使用有 Docker 權限的 NAS 終端執行：
+把完整專案放入 NAS 資料夾，`cd` 到該資料夾，使用有 Docker 權限的 NAS 終端執行：
 
 ```sh
 docker compose up -d --build
@@ -144,7 +139,7 @@ docker compose exec planwise python -m nas.manage backup-db /data/backup-2026-11
 docker compose cp planwise:/data/backup-2026-11-12.sqlite3 ./backup-2026-11-12.sqlite3
 ```
 
-單檔部署更新 Compose 版本後，在原專案重新建置：
+完整專案部署更新 Compose 版本後，在原專案重新建置：
 
 ```sh
 docker compose up -d --build

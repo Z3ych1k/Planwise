@@ -1,13 +1,12 @@
-# Copy this file alone into a fnOS Docker Compose project.
-# The NAS downloads the NAS 0.3.0 release source when building the image.
+# Build from this source bundle. Preserve the existing project name and /data mount.
 name: planwise-nas
 services:
   planwise:
     build:
-      context: "https://github.com/Z3ych1k/Planwise.git#nas-v0.3.0-preview"
+      context: .
       dockerfile: nas/Dockerfile
     platform: linux/amd64
-    image: planwise-nas:0.3.0
+    image: planwise-nas:0.3.1
     pull_policy: build
     ports:
       - "${PLANWISE_BIND_IP:-0.0.0.0}:${PLANWISE_PORT:-9473}:8080"

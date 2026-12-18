@@ -8,6 +8,6 @@ test -n "${ANDROID_HOME:-}" || { echo 'Set ANDROID_HOME to Android SDK with plat
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
 bash ../../android/gradlew -p "$PWD" --no-daemon --console=plain assembleDebug
 mkdir -p "$project_dir/output/nas"
-cp app/build/outputs/apk/debug/app-debug.apk "$project_dir/output/nas/Planwise-NAS-0.3.0-preview.apk"
-"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$project_dir/output/nas/Planwise-NAS-0.3.0-preview.apk"
-"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$project_dir/output/nas/Planwise-NAS-0.3.0-preview.apk"
+cp app/build/outputs/apk/debug/app-debug.apk "$project_dir/output/nas/Planwise-NAS-0.3.1-preview.apk"
+"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$project_dir/output/nas/Planwise-NAS-0.3.1-preview.apk"
+"$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$project_dir/output/nas/Planwise-NAS-0.3.1-preview.apk"
