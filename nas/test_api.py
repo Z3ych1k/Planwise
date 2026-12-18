@@ -203,6 +203,22 @@ class APITests(unittest.TestCase):
         other=create_app(dict(self.config,DATABASE=self.store.path)).test_client();self.login(other)
         self.assertEqual(self.state(other)['state']['calendar'][0]['start'],720)
 
+    def test_complete_after_logging_same_slot(self):
+        ident=self.task()
+        self.task('Second')
+        fields=dict(id=ident,session_start='09:00',actual='0.5')
+        self.assertEqual(self.action('progress',fields).status_code,200)
+        log=self.state()['state']['work_log']
+        self.assertEqual(self.action('progress',fields).status_code,400)
+        self.assertEqual(self.action('complete',dict(id=ident)).status_code,200)
+        state=self.state()['state']
+        self.assertEqual(state['work_log'],log)
+        self.assertEqual(state['tasks'][0]['completed_on'],'2026-11-12')
+        self.assertTrue(state['tasks'][0]['completed'])
+        self.assertFalse(any(b['task_id']==ident for b in state['calendar']+state['pins']))
+        self.assertIsNotNone(state['proposal'])
+        self.assertEqual(self.action('complete',dict(id=ident)).status_code,400)
+
     def test_suggestion_never_blocks_original_progress(self):
         first=self.task('First'); second=self.task('Second')
         response=self.action('progress',dict(id=first,session_start='09:00',actual='0.5',finished='yes'))

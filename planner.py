@@ -132,7 +132,7 @@ def suggestions(state, day, free):
 def mutate(state, data, today):
     """Apply a user state mutation for capacity updates, task CRUD, or work logging.
 
-    Dispatches based on ``data['action']`` (``'capacity'``, ``'save'``, ``'progress'``,
+    Dispatches based on ``data['action']`` (``'capacity'``, ``'save'``, ``'progress'``, ``'complete'``,
     or ``'delete'``) and enforces all domain validation rules.
 
     Args:
@@ -201,7 +201,7 @@ def mutate(state, data, today):
         else:
             task.update(values)
     # Branch 3: delete a task or record actual effort against an active task
-    elif action in ('progress', 'delete'):
+    elif action in ('progress', 'complete', 'delete'):
         if task is None:
             raise ValueError('找不到這份任務。')
         if action == 'delete':
@@ -209,6 +209,10 @@ def mutate(state, data, today):
             return
         if task['completed']:
             raise ValueError('這份任務已完成，不能重複記錄。')
+        if action == 'complete':
+            # Changing status never adds or edits an effort record.
+            task.update(completed=True, completed_on=today.isoformat(), minutes=0)
+            return
         actual = minutes(field('actual'))
         if actual <= 0 or actual + spent_on(state, today.isoformat()) > 1440:
             raise ValueError('本次投入至少半小時；當日累計不能超過 24 小時。')

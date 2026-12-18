@@ -55,7 +55,7 @@ def apply(state, action, fields, today, cutoff):
             update_windows(state, data, today)
         elif action == 'full_day':
             state['time_model'] = 'free'
-        elif action in ('save', 'delete', 'progress'):
+        elif action in ('save', 'delete', 'progress', 'complete'):
             session = record_clock(state, data, today) if action == 'progress' else None
             mutate(state, data, today)
             if session:

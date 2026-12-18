@@ -1238,5 +1238,17 @@
   "移到": [
     "移到",
     "Move to"
+  ],
+  "記錄時間": [
+    "记录时间",
+    "Log time"
+  ],
+  "標記完成": [
+    "标记完成",
+    "Mark done"
+  ],
+  "標記完成只會釋放餘下排程，不會新增工時。": [
+    "标记完成只会释放余下排程，不会新增工时。",
+    "Mark done frees the remaining schedule without logging extra time."
   ]
 }

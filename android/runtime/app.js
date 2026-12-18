@@ -136,6 +136,8 @@
     if (!form.closest('.anchor-bubble')) { saveScroll(); return; }
     event.preventDefault();
     const button = event.submitter;
+    const actions=form.closest('.anchor-bubble').querySelectorAll('.task-actions button');
+    if (button?.closest('.task-actions')) actions.forEach(el=>el.disabled=true);
     if (button) button.disabled = true;
     try {
       const data = new URLSearchParams(new FormData(form));
@@ -148,6 +150,7 @@
       if (!errorBox && bubble) { errorBox=document.createElement('p'); errorBox.className='bubble-error'; errorBox.setAttribute('role','alert'); bubble.querySelector('.bubble-body').prepend(errorBox); }
       if (errorBox) errorBox.textContent = error.message;
       else message(error.message);
+      actions.forEach(el=>el.disabled=false);
       if (button) button.disabled = false;
     }
   });

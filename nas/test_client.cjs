@@ -24,12 +24,12 @@ function boot(cache=snapshot(),query=''){
       if((key==='#login-form'||key==='#register-form')&&!nodes.get('#app').innerHTML.includes('id="'+key.slice(1)+'"'))return null;
       return nodes.get(key)||null;
     },querySelectorAll:selector=>selector.includes('[data-write]')?[writeButton]:[],createElement:node,addEventListener(){}},
-    window:{addEventListener(){},isSecureContext:false,scrollTo(){}},history:{replaceState(){}},innerWidth:390,
+    window:{addEventListener(){},isSecureContext:false,scrollTo(){}},history:{replaceState(){}},innerWidth:390,innerHeight:844,
     requestAnimationFrame:()=>{},setInterval:()=>1,
     setTimeout:(callback,delay)=>{const id=++next;timers.set(id,{callback,delay});return id;},clearTimeout:id=>timers.delete(id),
     fetch:(url,options)=>{calls.push({url,options});return hasReply?Promise.resolve({ok:replyStatus<400,status:replyStatus,json:async()=>{if(reply instanceof Error)throw reply;return reply;}}):new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('aborted'))));}
   });
-  vm.runInContext(source+'\nglobalThis.client={snapJoin,partFields,api,sync,change,command,render,isOffline:()=>offline,current:()=>snap};',context);
+  vm.runInContext(source+'\nglobalThis.client={taskBubble,snapJoin,partFields,api,sync,change,command,render,isOffline:()=>offline,current:()=>snap};',context);
   return {client:context.client,nodes,calls,writes,writeButton,
     respond:(data,status=200)=>{reply=data;replyStatus=status;hasReply=true;},advance:ms=>{for(const [id,timer] of timers)if(timer.delay<=ms){timers.delete(id);timer.callback();}},
     flush:()=>new Promise(resolve=>setImmediate(resolve)),timerDelays:()=>[...timers.values()].map(timer=>timer.delay)};
@@ -207,4 +207,21 @@ test('drop onto either sibling snaps to its facing edge without swallowing time'
   assert.equal(client.partFields(b),'');
   assert.match(client.partFields(a),/part_start/);
   assert.match(client.partFields(a),/part_end/);
+});
+
+test('map completion submits only the task id, even with an invalid time form',async()=>{
+  const app=boot();
+  app.advance(8000);await app.flush();
+  app.respond(snapshot());
+  await app.client.sync(true);
+  const bubble=app.nodes.get('#bubble');
+  Object.assign(bubble,{style:{setProperty(){}},querySelector:()=>({focus(){}})});
+  for(const id of ['#edit-task','#complete-task','#progress-form'])app.nodes.set(id,{});
+  app.client.taskBubble('task',null);
+  assert.match(bubble.innerHTML,/Log time.*Mark done/s);
+  assert.doesNotMatch(bubble.innerHTML,/name="finished"/);
+  await app.nodes.get('#complete-task').onclick();
+  const payload=JSON.parse(app.calls.at(-1).options.body);
+  assert.equal(payload.action,'complete');
+  assert.deepEqual(payload.fields,{id:'task'});
 });

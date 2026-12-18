@@ -7,3 +7,7 @@
 /* Suggestions stay optional; accepted blocks remain solid and draggable. */
 .move-panel{display:block;padding:14px 18px}.move-panel>summary{font-size:12px;color:#8d835f;cursor:pointer}.move-panel-content{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:8px 4px}.move-panel:not([open]){background:#f5f0e370}.event.solid.origin{opacity:1}.fixed-event[data-draggable=false]{cursor:pointer;touch-action:pan-y}
 @media(max-width:600px){.move-panel-content{align-items:flex-start;flex-direction:column;gap:14px}.move-panel>summary{font-size:11px}}
+
+.task-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.task-actions button.primary{width:100%;min-height:48px;margin:0;padding:10px 4px;font-size:15px;font-weight:600;white-space:normal;background:#446659;color:white}
+.task-actions button.primary:first-child{background:#446576}

@@ -226,5 +226,22 @@ class NonblockingSuggestionTests(unittest.TestCase):
         self.assertEqual(s['calendar'], before)
 
 
+class IndependentCompletionTests(unittest.TestCase):
+    def test_local_goal_can_finish_without_logging(self):
+        from android.runtime.main import task_bubble
+        from test_planner import state
+        s=state([task('N1',kind='goal')])
+        html=task_bubble(s,TODAY,'N1',False,'map')
+        self.assertIn('form="complete-form"',html)
+        self.assertIn('form="progress-form"',html)
+        self.assertNotIn('name="finished"',html)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'plan.json'
+            updated,(status,_)=request(s,path,action='complete',id='N1')
+            self.assertEqual(status,200)
+            self.assertTrue(updated['tasks'][0]['completed'])
+            self.assertEqual(updated['work_log'],[])
+
+
 if __name__ == '__main__':
     unittest.main()

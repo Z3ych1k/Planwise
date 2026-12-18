@@ -28,3 +28,7 @@
 .drag-label:empty{display:none}
 .block.dragging small{display:none}
 #move-form label select{display:block;width:100%}
+
+.task-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.task-actions button.primary{width:100%;min-height:48px;margin:0;padding:10px 4px;font-size:15px;font-weight:600;white-space:normal;background:#446659;color:white}
+.task-actions button.primary:first-child{background:#446576}
