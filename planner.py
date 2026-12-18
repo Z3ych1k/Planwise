@@ -200,6 +200,8 @@ def mutate(state, data, today):
             state['tasks'].append(dict(id=secrets.token_hex(8), completed=False, completed_on='', **values))
         else:
             task.update(values)
+            task.pop('estimate_total',None)
+            task.pop('awaiting',None)
     # Branch 3: delete a task or record actual effort against an active task
     elif action in ('progress', 'complete', 'delete'):
         if task is None:
@@ -211,16 +213,18 @@ def mutate(state, data, today):
             raise ValueError('這份任務已完成，不能重複記錄。')
         if action == 'complete':
             # Changing status never adds or edits an effort record.
+            task.pop('awaiting',None)
             task.update(completed=True, completed_on=today.isoformat(), minutes=0)
             return
         actual = minutes(field('actual'))
         if actual <= 0 or actual + spent_on(state, today.isoformat()) > 1440:
             raise ValueError('本次投入至少半小時；當日累計不能超過 24 小時。')
         finished = field('finished') == 'yes'
-        # Goals only complete when explicitly marked finished; deadlines also complete when remaining minutes hit 0
+        # Exhausting an estimate requires an explicit decision.
         if task['kind'] == 'deadline':
+            task.setdefault('estimate_total',goal_progress(state, task)[0]+task['minutes'])
             task['minutes'] = 0 if finished else max(0, task['minutes'] - actual)
-            finished = finished or task['minutes'] == 0
+            task['awaiting'] = not finished and not task['minutes']
         task['completed'] = finished
         task['completed_on'] = today.isoformat() if finished else ''
         state['work_log'].append(dict(task_id=task['id'], title=task['title'], date=today.isoformat(), minutes=actual, finished=finished))

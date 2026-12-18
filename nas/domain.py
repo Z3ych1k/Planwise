@@ -7,7 +7,7 @@ from planner import goal_progress, mutate, rank
 from storage import import_state
 from validation import normalize_fields
 from timetable import (available_cells, cells, decide, initialize, preview_parts,
-                       record_clock, refresh, move_block, update_windows)
+                       effort_action, refresh, move_block, update_windows)
 
 
 def apply(state, action, fields, today, cutoff):
@@ -55,11 +55,8 @@ def apply(state, action, fields, today, cutoff):
             update_windows(state, data, today)
         elif action == 'full_day':
             state['time_model'] = 'free'
-        elif action in ('save', 'delete', 'progress', 'complete'):
-            session = record_clock(state, data, today) if action == 'progress' else None
-            mutate(state, data, today)
-            if session:
-                state['work_log'][-1].update(start=session[0], end=session[1])
+        elif action in ('save','delete','progress','complete','extend','reopen','edit_log','remove_log'):
+            effort_action(state,data,today)
         else:
             raise ValueError('Unknown action.')
         refresh(state, today, propose=True, not_before=cutoff)

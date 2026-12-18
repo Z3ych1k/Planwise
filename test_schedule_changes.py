@@ -227,6 +227,23 @@ class NonblockingSuggestionTests(unittest.TestCase):
 
 
 class IndependentCompletionTests(unittest.TestCase):
+    def test_estimate_survives_reload(self):
+        from android.runtime.main import task_bubble
+        from test_planner import state
+        s=state([task('paper',amount=60)])
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'plan.json'
+            updated,(status,result)=request(s,path,action='progress',id='paper',actual='1',session_start='09:00')
+            self.assertEqual(status,200)
+            self.assertIn('task=paper',result['redirect'])
+            saved=load_state(path,TODAY)
+            if isinstance(saved,tuple):
+                saved=saved[0]
+            self.assertIn('追加工時',task_bubble(saved,TODAY,'paper',False,'map'))
+            updated,(status,_)=request(saved,path,action='extend',id='paper',extra='2')
+            self.assertEqual(status,200)
+            self.assertEqual(updated['tasks'][0]['minutes'],120)
+
     def test_local_goal_can_finish_without_logging(self):
         from android.runtime.main import task_bubble
         from test_planner import state

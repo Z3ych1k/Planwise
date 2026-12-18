@@ -225,3 +225,18 @@ test('map completion submits only the task id, even with an invalid time form',a
   assert.equal(payload.action,'complete');
   assert.deepEqual(payload.fields,{id:'task'});
 });
+
+test('exhausted estimate prompts for explicit completion or more time',async()=>{
+  const app=boot();app.advance(8000);await app.flush();
+  app.respond(snapshot());await app.client.sync(true);
+  const bubble=app.nodes.get('#bubble');
+  Object.assign(bubble,{style:{setProperty(){}},querySelector:()=>({focus(){}})});
+  for(const id of ['#add-hours','#finish-now'])app.nodes.set(id,{});
+  const next=snapshot(2);
+  Object.assign(next.state.tasks[0],{minutes:0,awaiting:true});
+  app.respond(next);
+  assert.equal(await app.client.change('progress',{id:'task'}),true);
+  assert.match(bubble.innerHTML,/Estimate reached/);
+  assert.match(bubble.innerHTML,/Mark done/);
+  assert.match(bubble.innerHTML,/Add hours/);
+});

@@ -15,7 +15,7 @@ from holidays import holiday_name, YEARS
 from i18n import localize_html, translate
 from events import occurrences, event_cells, save_event, move_occurrence, cancel_occurrence
 from timetable import (available_cells, blocks_from_cells, candidate, cells, clock, day_windows,
-                       decide, initialize, occupied, preview_parts, record_clock, refresh, stamp, update_windows, move_block)
+                       decide, initialize, occupied, preview_parts, effort_action, refresh, stamp, update_windows, move_block)
 
 ROOT=Path(__file__).parent
 TOKEN=secrets.token_urlsafe(24)
@@ -117,10 +117,11 @@ def render_calendar(state,today,styles,span='week',offset=0):
             repeat=' ↻' if block['repeat']!='none' else ''
             group='私人時間' if block['category']=='private' else '固定事項'
             content+=f'<a data-bubble class="event scheduled-event {block["category"]}-event" id="{uid}" href="{link(tab="schedule",event=block["event_id"],occurrence_date=block["occurrence_date"])}" data-entity="event" data-id="{h(block["event_id"])}" data-occurrence="{block["occurrence_date"]}" data-date="{day}" data-start="{block["start"]}" data-end="{block["end"]}" data-draggable="{str(whole).lower()}" draggable="false" aria-label="{h(title)} {day} {stamp(block["start"])}–{stamp(block["end"])} {group}"><span class="event-kind">{group}{repeat}</span><b data-user>{h(title)}</b><small>{stamp(block["start"])}–{stamp(block["end"])}</small></a>'
-        for j,b in enumerate(blocks_from_cells({(day,m):'actual' for m in occupied(state,day)})):
+        for j,b in enumerate(state['work_log']):
+            if b['date']!=day or 'start' not in b: continue
             uid=f'actual{dt.day}_{j}'
             styles.append(f'#{uid}{{top:{b["start"]}px;height:{b["end"]-b["start"]}px}}')
-            content+=f'<div class="event worked" id="{uid}"><b>已投入</b><small>{stamp(b["start"])}–{stamp(b["end"])}</small></div>'
+            content+=f'<a data-bubble class="event worked" id="{uid}" href="{link(tab="schedule",task=b["task_id"],log=j)}"><b data-user>{h(b["title"])}</b><small>{stamp(b["start"])}–{stamp(b["end"])}</small></a>'
         for index,(block,cls) in enumerate(display):
             if block['date']!=day:continue
             task=tasks[block['task_id']]
@@ -144,9 +145,33 @@ def render_calendar(state,today,styles,span='week',offset=0):
     return f'''<section class="calendar-section"><div class="section-title"><div><span class="eyebrow">FIRST LIFE, THEN THE GAPS</span><h1>{today.year} 年 {today.month} 月 <small>的時間留白</small></h1></div><div class="view-toggle"><a class="{'selected' if span=='week' else ''}" href="{link(tab='schedule',span='week')}">週總覽</a><a class="{'selected' if span=='day' else ''}" href="{link(tab='schedule',span='day',day=offset)}">單日</a></div></div>{guide}{calendar_warning}<div class="up-next"><span>接下來</span><b>{next_up}</b><a href="/?tab=events">事項與私人時間 ↗</a></div>{proposal_panel(state)}<div class="calendar-toolbar"><div class="calendar-legend"><span>■ DDL 任務</span><span>■ 固定事項</span><span>▧ 私人時間</span><span class="legend-ghost">半透明：待確認</span></div><div class="time-jump">{jump}</div></div><div class="day-picker">{dates}</div><p class="mobile-calendar-hint">週總覽可看七天；點日期可展開完整單日。</p><div class="calendar-scroll {'single-day' if span=='day' else ''}" data-initial-hour="{max(0,current_floor()//60-1)}"><div class="time-table"><div class="clockheads">{heads}</div><div class="clockbody"><div class="time-axis">{labels}</div>{columns}</div></div></div><p class="calendar-foot">00:00–24:00 · 半小時一格 · 點選展開氣泡，拖動調整<span>未佔用空檔 {hours(max(total,0))} h</span></p>{f'<details class="quiet-details"><summary>待留意的任務 · {len(missing)}</summary><ul>{warning}</ul></details>' if missing else ''}</section>'''
 
 
+def log_fields(today,day,start,amount):
+    picks=''.join(f'<button type="button" class="text-button" data-hours="{n}">{n} h</button>' for n in (0.5,1,2))
+    return (f'<label>實際投入日期<input type="date" name="log_date" max="{today}" value="{day}" required></label>'
+            f'<label>實際開始時間{time_select("session_start",start,"實際開始時間")}</label>'
+            f'<label>實際投入（小時）<input type="number" name="actual" value="{amount}" min="0.5" max="24" step="0.5" required></label>{picks}')
+
+
 def task_bubble(state,today,ident,edit,tab,query=None):
     query=query or {}
     t=next((t for t in state['tasks'] if t['id']==ident),{})
+    logs=[(i,r) for i,r in enumerate(state['work_log']) if r['task_id']==ident]
+    total=sum(r['minutes'] for _,r in logs)
+    history='<details><summary>投入紀錄</summary>'
+    for i,r in logs:
+        if 'start' not in r: continue
+        history+=f'<p><a data-bubble href="{link(tab=tab,task=ident,log=i)}">{r["date"]} · {stamp(r["start"])}–{stamp(r["end"])}</a></p>'
+        if query.get('log')==[str(i)]:
+            key=''.join(f'<input type="hidden" name="old_{k}" value="{r[k]}">' for k in ('date','start','minutes'))
+            return bubble_shell(f'<h2 data-user>{h(r["title"])}</h2><form method="post" action="/">{hidden("edit_log",ident,tab)}{key}{log_fields(today,r["date"],r["start"],r["minutes"]/60)}<button class="primary">儲存</button></form><form method="post" action="/">{hidden("remove_log",ident,tab)}{key}<button class="text-button danger">撤銷紀錄</button></form>')
+    history+='</details>'
+    if t and not edit and (t['completed'] or t.get('awaiting')):
+        done=t['completed']
+        message='✓ 已完成 · '+t['completed_on'] if done else '預計工時已用完，任務完成了嗎？'
+        label='恢復為待完成' if done else '追加工時'
+        extra='<label>剩餘工時（小時）<input name="extra" type="number" min="0.5" max="1000" step="0.5" value="1" required></label>' if t['kind']=='deadline' else ''
+        finish='' if done else '<button class="primary" form="finish-now">標記完成</button>'
+        return bubble_shell(f'<h2 data-user>{h(t["title"])}</h2><p>累計投入</p>{hours(total)} h<p>{message}</p><form id="finish-now" method="post" action="/">{hidden("complete",ident,tab)}</form><form id="extra" method="post" action="/">{hidden("reopen" if done else "extend",ident,tab)}{extra}</form><div class="task-actions">{finish}<button class="primary" form="extra">{label}</button></div>{history}')
     values=t if edit else {}
     if t and not edit:
         timeline=next((b for b in state.get('calendar',[]) if b['task_id']==ident and (not query.get('source_date') or b['date']==query['source_date'][0]) and (not query.get('source_start') or stamp(b['start'])==query['source_start'][0])),None)
@@ -158,7 +183,8 @@ def task_bubble(state,today,ident,edit,tab,query=None):
             invested,target,fraction=goal_progress(state,t)
             goal_note=f'<p><span>累計投入</span> {hours(invested)} / {hours(target)} h · {fraction:.0%}</p><p class="hint">圓點填滿代表投入達到參考工時，不代表目標已完成。</p>' if t['kind']=='goal' else ''
             timing=f'DDL {t["due"]} · 剩餘 {hours(t["minutes"])} h' if t['kind']=='deadline' else '長期目標 · 有空再做'
-            content=f'''<span data-user class="eyebrow">{h(t['course'])}</span><h2 data-user>{title}</h2><p>{timing}</p>{goal_note}<a class="edit-link" href="{link(tab=tab,edit=ident)}">編輯任務 ↗</a><hr><h3>這次做了多少？</h3><form id="progress-form" method="post" action="/">{hidden('progress',ident,tab)}<label>實際開始時間{time_select('session_start',begin,'實際開始時間')}</label><label>實際投入（小時）<input type="number" name="actual" value="0.5" min="0.5" max="24" step="0.5" required></label></form>
+            if t["kind"]=="deadline": goal_note+=f"<p>累計投入</p>{hours(total)} h"
+            content=f'''<span data-user class="eyebrow">{h(t['course'])}</span><h2 data-user>{title}</h2><p>{timing}</p>{goal_note}{history}<a class="edit-link" href="{link(tab=tab,edit=ident)}">編輯任務 ↗</a><hr><h3>這次做了多少？</h3><form id="progress-form" method="post" action="/">{hidden('progress',ident,tab)}{log_fields(today,today,begin,0.5)}</form>
             <p class="hint">標記完成只會釋放餘下排程，不會新增工時。</p>
             <form id="complete-form" method="post" action="/">{hidden('complete',ident,tab)}</form>
             <div class="task-actions">
@@ -339,10 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                     update_windows(updated,data,today_hk())
                     refresh(updated,today_hk(),propose=True,not_before=current_floor())
                 else:
-                    session=record_clock(updated,data,today_hk()) if action=='progress' else None
-                    mutate(updated,data,today_hk())
-                    if session:
-                        updated['work_log'][-1].update(start=session[0],end=session[1])
+                    effort_action(updated,data,today_hk())
                     refresh(updated,today_hk(),propose=True,not_before=current_floor())
                 notice='已儲存，原安排保留；你可以繼續操作，或查看新的前移建議。' if updated.get('proposal') else '已儲存。'
                 if action=='cancel_occurrence':notice='已移除這一次事項，其他日期照常；釋放的時間已留白。'
@@ -364,11 +387,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         tab=data.get('tab',['map'])[0]
         if tab not in ('map','schedule','events'):tab='map'
+        redirect='/?tab='+tab
+        ident=data.get('id',[''])[0]
+        if action in ('progress','edit_log','remove_log') and any(t['id']==ident and t.get('awaiting') for t in updated['tasks']):
+            redirect='/?'+urlencode(dict(tab=tab,task=ident))
         if self.headers.get('Accept')=='application/json':
-            self.reply(200,json.dumps(dict(ok=True,redirect='/?tab='+tab,message=translate(notice,self.server.state.get('language','zh-Hant'))),ensure_ascii=False),'application/json')
+            self.reply(200,json.dumps(dict(ok=True,redirect=redirect,message=translate(notice,self.server.state.get('language','zh-Hant'))),ensure_ascii=False),'application/json')
             return
         self.send_response(303)
-        self.send_header('Location','/?tab='+tab)
+        self.send_header('Location',redirect)
         self.end_headers()
 
     def reply(self,code,body,content_type='text/html',attachment=''):

@@ -90,9 +90,11 @@ def migrate(raw):
             raise ValueError('圓點參考工時不正確。')
         if 'target_minutes' in t:
             t['target_minutes'] = target
+        if 'estimate_total' in t and (type(t['estimate_total']) is not int or not 0<=t['estimate_total']<=7300000):
+            raise ValueError('預計工時不正確。')
         if t['kind'] == 'deadline':
             t['due'] = date.fromisoformat(t['due']).isoformat()
-            if not t['completed'] and t['minutes'] == 0:
+            if not t['completed'] and t['minutes'] == 0 and t.get('awaiting') is not True:
                 raise ValueError('未完成的 DDL 任務必須有剩餘工時。')
         elif t['due'] or t['minutes']:
             raise ValueError('長期目標不應有 DDL 或剩餘工時。')

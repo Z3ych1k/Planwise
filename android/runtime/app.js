@@ -273,3 +273,8 @@
     placeBubble();
   }
 })();
+
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-hours]');
+  if(button)button.form.elements.actual.value=button.dataset.hours;
+});

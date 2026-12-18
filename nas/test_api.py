@@ -203,6 +203,37 @@ class APITests(unittest.TestCase):
         other=create_app(dict(self.config,DATABASE=self.store.path)).test_client();self.login(other)
         self.assertEqual(self.state(other)['state']['calendar'][0]['start'],720)
 
+    def test_estimate_decision_and_reopen(self):
+        ident=self.task()
+        def act(action,**fields):
+            response=self.action(action,dict(id=ident,**fields))
+            self.assertEqual(response.status_code,200,response.get_json())
+            return self.state()['state']
+        state=act('progress',actual='2',session_start='09:00')
+        self.assertTrue(state['tasks'][0]['awaiting'])
+        self.assertFalse(state['tasks'][0]['completed'])
+        state=act('extend',extra='1.5')
+        self.assertEqual(sum(b['end']-b['start'] for b in state['calendar']),90)
+        act('progress',actual='1.5',session_start='11:00')
+        act('complete')
+        state=act('reopen',extra='1')
+        self.assertEqual(state['tasks'][0]['minutes'],60)
+        self.assertFalse(state['tasks'][0]['completed'])
+        self.assertEqual(sum(r['minutes'] for r in state['work_log']),210)
+
+    def test_history_changes(self):
+        ident=self.task()
+        fields=dict(id=ident,actual='1',session_start='09:00',log_date='2026-11-11')
+        self.assertEqual(self.action('progress',dict(fields,log_date='2026-11-13')).status_code,400)
+        self.assertEqual(self.action('progress',fields).status_code,200)
+        self.assertEqual(self.action('progress',fields).status_code,400)
+        key=dict(id=ident,old_start='540',old_date='2026-11-11',old_minutes='60')
+        self.assertEqual(self.action('edit_log',dict(key,actual='0.5',session_start='10:00',log_date='2026-11-11')).status_code,200)
+        self.assertEqual(self.state()['state']['tasks'][0]['minutes'],90)
+        self.assertEqual(self.action('remove_log',dict(key,old_start='600',old_minutes='30')).status_code,200)
+        self.assertEqual(self.state()['state']['tasks'][0]['minutes'],120)
+        self.assertEqual(self.state()['state']['work_log'],[])
+
     def test_complete_after_logging_same_slot(self):
         ident=self.task()
         self.task('Second')

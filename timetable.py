@@ -517,3 +517,59 @@ def move_block(state, data, today, not_before=0):
     retained = set(cells([original])) - source_cells
     pins.update({cell: task['id'] for cell in new_cells | retained})
     state['pins'] = blocks_from_cells(pins)
+
+
+def effort_action(state, data, today):
+    """Apply status and dated effort changes on the caller's working copy."""
+    from planner import mutate, minutes, spent_on
+    def field(key, default=''):
+        return data.get(key, [default])[0]
+    action = field('action')
+    task = next((t for t in state['tasks'] if t['id']==field('id')), None)
+    if action in ('extend','reopen'):
+        if not task or task['completed'] != (action=='reopen'):
+            raise ValueError('請重新整理任務。')
+        if task['kind']=='deadline':
+            extra=minutes(field('extra'))
+            if extra<=0 or task['minutes']+extra>60000:
+                raise ValueError('請填寫剩餘工時。')
+            task['minutes']+=extra
+            task.pop('estimate_total',None)
+            task.pop('awaiting',None)
+        task.update(completed=False,completed_on='')
+        return
+    if action not in ('progress','edit_log','remove_log'):
+        mutate(state,data,today)
+        return
+    logs=state['work_log']
+    if action!='progress':
+        index=next((i for i,r in enumerate(logs) if r['task_id']==field('id') and
+            r['date']==field('old_date') and str(r.get('start'))==field('old_start')
+            and str(r.get('minutes'))==field('old_minutes')),None)
+        if index is None:
+            raise ValueError('紀錄已更新。')
+        old=logs[index]
+        rest=logs[:index]+logs[index+1:]
+    if action!='remove_log':
+        day=date.fromisoformat(field('log_date',today.isoformat()))
+        if day>today:
+            raise ValueError('不能記錄未來日期。')
+        check=state if action=='progress' else dict(state,work_log=rest)
+        start,end=record_clock(check,data,day)
+        if spent_on(check,day.isoformat())+end-start>1440:
+            raise ValueError('當日投入超過 24 小時。')
+        if action=='progress':
+            mutate(state,data,day)
+            logs[-1].update(start=start,end=end)
+            if task['completed']:
+                task['completed_on']=today.isoformat()
+            return
+        rest.insert(index,dict(old,date=day.isoformat(),start=start,end=end,minutes=end-start))
+    if task and task['kind']=='deadline' and not task['completed']:
+        total=sum(r['minutes'] for r in logs if r['task_id']==task['id'])
+        target=task.get('estimate_total',total+task['minutes'])
+        remaining=max(0,target-total+old['minutes']-(0 if action=='remove_log' else end-start))
+        if remaining>60000:
+            raise ValueError('剩餘工時超出上限。')
+        task.update(minutes=remaining,awaiting=remaining==0,estimate_total=target)
+    state['work_log']=rest

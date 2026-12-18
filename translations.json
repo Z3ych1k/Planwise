@@ -305,7 +305,7 @@
   ],
   "累計投入": [
     "累计投入",
-    "Time invested"
+    "Time logged"
   ],
   "圓點填滿代表投入達到參考工時，不代表目標已完成。": [
     "圆点填满代表投入达到参考工时，不代表目标已完成。",
@@ -1250,5 +1250,33 @@
   "標記完成只會釋放餘下排程，不會新增工時。": [
     "标记完成只会释放余下排程，不会新增工时。",
     "Mark done frees the remaining schedule without logging extra time."
+  ],
+  "追加工時": [
+    "追加工时",
+    "Add hours"
+  ],
+  "預計工時已用完，任務完成了嗎？": [
+    "预计工时已用完，任务完成了吗？",
+    "Estimate reached. Is the task done?"
+  ],
+  "恢復為待完成": [
+    "恢复为待完成",
+    "Reopen task"
+  ],
+  "投入紀錄": [
+    "投入记录",
+    "Time history"
+  ],
+  "撤銷紀錄": [
+    "撤销记录",
+    "Remove entry"
+  ],
+  "實際投入日期": [
+    "实际投入日期",
+    "Work date"
+  ],
+  "剩餘工時（小時）": [
+    "剩余工时（小时）",
+    "Hours remaining"
   ]
 }

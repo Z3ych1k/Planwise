@@ -422,8 +422,11 @@ class EdgeCaseAndBoundaryTests(unittest.TestCase):
         }, today)
         task_id = state['tasks'][0]['id']
 
-        # Logging full 1 hour automatically marks the deadline task completed
+        # Exhausting the estimate leaves completion up to the user.
         mutate(state, {'action': ['progress'], 'id': [task_id], 'actual': ['1'], 'finished': ['no']}, today)
+        self.assertFalse(state['tasks'][0]['completed'])
+        self.assertTrue(state['tasks'][0]['awaiting'])
+        mutate(state, {'action':['complete'],'id':[task_id]}, today)
         self.assertTrue(state['tasks'][0]['completed'])
 
         # Further progress logging or editing must both raise ValueError
