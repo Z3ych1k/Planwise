@@ -205,8 +205,8 @@ test('drop onto either sibling snaps to its facing edge without swallowing time'
   assert.equal(client.snapJoin(b,a.date,570,570,blocks),600);
   assert.equal(client.snapJoin(b,a.date,790,780,blocks),780);
   assert.equal(client.partFields(b),'');
-  assert.match(client.partFields(a),/part_start/);
-  assert.match(client.partFields(a),/part_end/);
+  assert.match(client.partFields(a),/data-cut="30"/);
+  assert.doesNotMatch(client.partFields(a),/data-cut="60"|<select/);
 });
 
 test('map completion submits only the task id, even with an invalid time form',async()=>{

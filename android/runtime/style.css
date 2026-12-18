@@ -11,3 +11,14 @@
 .task-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .task-actions button.primary{width:100%;min-height:48px;margin:0;padding:10px 4px;font-size:15px;font-weight:600;white-space:normal;background:#446659;color:white}
 .task-actions button.primary:first-child{background:#446576}
+
+.hour-picks{display:flex;gap:9px;margin:10px 0 14px}
+.hour-picks button,.join-parts{flex:1;min-height:44px;padding:6px 2px;font-size:14px;font-weight:600;color:#345648;background:#eff3e9;border:1px solid #c9d6c1;border-radius:12px}
+.hour-picks button[aria-pressed=true],.hour-picks button:active{background:#446659;color:white;border-color:#446659}
+.join-parts{width:100%;margin-bottom:8px}
+.task-trash{position:absolute;top:4px;right:56px;margin:0;z-index:2}
+button.task-trash,.task-trash button{display:grid;place-items:center;width:42px;height:42px;border:none;background:transparent;color:#9a574d;padding:0}
+.task-trash svg{pointer-events:none}
+.bubble-body:has(.task-trash),.bubble:has(.task-trash){padding-top:46px}
+.bubble-body .edit-link{font-size:14px;padding:9px 0;margin:0}
+.event.solid{border-bottom:2px solid #fffdf7}

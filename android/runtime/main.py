@@ -15,7 +15,7 @@ from holidays import holiday_name, YEARS
 from i18n import localize_html, translate
 from events import occurrences, event_cells, save_event, move_occurrence, cancel_occurrence
 from timetable import (available_cells, blocks_from_cells, candidate, cells, clock, day_windows,
-                       decide, initialize, occupied, preview_parts, effort_action, refresh, stamp, update_windows, move_block)
+                       decide, initialize, occupied, preview_parts, adjust_parts, effort_action, refresh, stamp, update_windows, move_block)
 
 ROOT=Path(__file__).parent
 TOKEN=secrets.token_urlsafe(24)
@@ -146,7 +146,7 @@ def render_calendar(state,today,styles,span='week',offset=0):
 
 
 def log_fields(today,day,start,amount):
-    picks=''.join(f'<button type="button" class="text-button" data-hours="{n}">{n} h</button>' for n in (0.5,1,2))
+    picks='<div class="hour-picks">'+''.join(f'<button type="button" aria-pressed="{str(float(amount)==n).lower()}" data-hours="{n}">{label}</button>' for n,label in ((0.5,'半小時'),(1,'1 小時'),(2,'2 小時')))+'</div>'
     return (f'<label>實際投入日期<input type="date" name="log_date" max="{today}" value="{day}" required></label>'
             f'<label>實際開始時間{time_select("session_start",start,"實際開始時間")}</label>'
             f'<label>實際投入（小時）<input type="number" name="actual" value="{amount}" min="0.5" max="24" step="0.5" required></label>{picks}')
@@ -164,14 +164,14 @@ def task_bubble(state,today,ident,edit,tab,query=None):
         if query.get('log')==[str(i)]:
             key=''.join(f'<input type="hidden" name="old_{k}" value="{r[k]}">' for k in ('date','start','minutes'))
             return bubble_shell(f'<h2 data-user>{h(r["title"])}</h2><form method="post" action="/">{hidden("edit_log",ident,tab)}{key}{log_fields(today,r["date"],r["start"],r["minutes"]/60)}<button class="primary">儲存</button></form><form method="post" action="/">{hidden("remove_log",ident,tab)}{key}<button class="text-button danger">撤銷紀錄</button></form>')
-    history+='</details>'
+    history=history+'</details>' if any('start' in r for _,r in logs) else ''
     if t and not edit and (t['completed'] or t.get('awaiting')):
         done=t['completed']
         message='✓ 已完成 · '+t['completed_on'] if done else '預計工時已用完，任務完成了嗎？'
         label='恢復為待完成' if done else '追加工時'
         extra='<label>剩餘工時（小時）<input name="extra" type="number" min="0.5" max="1000" step="0.5" value="1" required></label>' if t['kind']=='deadline' else ''
         finish='' if done else '<button class="primary" form="finish-now">標記完成</button>'
-        return bubble_shell(f'<h2 data-user>{h(t["title"])}</h2><p>累計投入</p>{hours(total)} h<p>{message}</p><form id="finish-now" method="post" action="/">{hidden("complete",ident,tab)}</form><form id="extra" method="post" action="/">{hidden("reopen" if done else "extend",ident,tab)}{extra}</form><div class="task-actions">{finish}<button class="primary" form="extra">{label}</button></div>{history}')
+        return bubble_shell(f'<h2 data-user>{h(t["title"])}</h2><p>累計投入 · {hours(total)} h</p><p>{message}</p><form id="finish-now" method="post" action="/">{hidden("complete",ident,tab)}</form><form id="extra" method="post" action="/">{hidden("reopen" if done else "extend",ident,tab)}{extra}</form><div class="task-actions">{finish}<button class="primary" form="extra">{label}</button></div>{history}')
     values=t if edit else {}
     if t and not edit:
         timeline=next((b for b in state.get('calendar',[]) if b['task_id']==ident and (not query.get('source_date') or b['date']==query['source_date'][0]) and (not query.get('source_start') or stamp(b['start'])==query['source_start'][0])),None)
@@ -183,24 +183,27 @@ def task_bubble(state,today,ident,edit,tab,query=None):
             invested,target,fraction=goal_progress(state,t)
             goal_note=f'<p><span>累計投入</span> {hours(invested)} / {hours(target)} h · {fraction:.0%}</p><p class="hint">圓點填滿代表投入達到參考工時，不代表目標已完成。</p>' if t['kind']=='goal' else ''
             timing=f'DDL {t["due"]} · 剩餘 {hours(t["minutes"])} h' if t['kind']=='deadline' else '長期目標 · 有空再做'
-            if t["kind"]=="deadline": goal_note+=f"<p>累計投入</p>{hours(total)} h"
+            if t["kind"]=="deadline": goal_note+=f"<p>累計投入 · {hours(total)} h</p>"
             content=f'''<span data-user class="eyebrow">{h(t['course'])}</span><h2 data-user>{title}</h2><p>{timing}</p>{goal_note}{history}<a class="edit-link" href="{link(tab=tab,edit=ident)}">編輯任務 ↗</a><hr><h3>這次做了多少？</h3><form id="progress-form" method="post" action="/">{hidden('progress',ident,tab)}{log_fields(today,today,begin,0.5)}</form>
             <p class="hint">標記完成只會釋放餘下排程，不會新增工時。</p>
             <form id="complete-form" method="post" action="/">{hidden('complete',ident,tab)}</form>
             <div class="task-actions">
               <button class="primary" type="submit" form="progress-form">記錄時間</button>
               <button class="primary" type="submit" form="complete-form">標記完成</button>
-            </div><details class="quiet-details"><summary>其他操作</summary><form method="post" action="/">{hidden('delete',ident,tab)}<button class="text-button danger">刪除此任務</button></form></details>'''
+            </div><form class="task-trash" method="post" action="/">{hidden('delete',ident,tab)}<button aria-label="刪除此任務"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button></form>'''
     else:
         content=f'''<span class="eyebrow">JUST ONE SMALL THING</span><h2>{'編輯任務' if t else '記下一件事'}</h2><form method="post" action="/">{hidden('save',t.get('id',''),tab)}<label>任務名稱<input name="title" maxlength="100" value="{h(values.get('title',''))}" placeholder="例如：小組報告、日語 N1" required></label><label>類型<select name="kind"><option value="deadline">有 DDL 的任務</option><option value="goal" {'selected' if values.get('kind')=='goal' else ''}>有空再做的長期目標</option></select></label><label>分類（可留空）<input name="course" maxlength="60" value="{h(values.get('course',''))}"></label><div class="form-pair"><label>截止日期<input type="date" name="due" value="{values.get('due',(today+timedelta(days=3)).isoformat())}"></label><label>剩餘工時（h）<input type="number" name="hours" min="0.5" step="0.5" max="1000" value="{hours(values.get('minutes') or 60)}"></label></div><p class="hint">長期目標不用填期限或剩餘工時。</p><label class="goal-target">圓點填滿參考工時（h）<input name="target_hours" type="number" min="0.5" max="1000" step="0.5" value="{hours(values.get('target_minutes',600))}"></label><p class="hint goal-target">預設 10 小時，可自行修改；只用於圓點顯示，不會自動排程或標記完成。</p><label>最早開始日（可留空）<input name="start" type="date" value="{values.get('start','')}"></label><label>重要程度<select name="important"><option value="yes">重要</option><option value="no" {'selected' if values and not values['important'] else ''}>較不重要</option></select></label><button class="primary">{'儲存修改' if t else '加入任務'}</button></form>'''
-    if t and not edit and not t['completed'] and timeline:
-        def options(lo,hi,selected):
-            return ''.join(f'<option {"selected" if n==selected else ""}>{stamp(n)}</option>' for n in range(lo,hi+1,30))
+    if t and not edit and not t['completed'] and timeline and query.get("source_date"):
         lo,hi=timeline['start'],timeline['end']
-        part=''
-        if hi-lo>30:
-            part=f'<p>選擇要移動的部分</p><label>開始時間<select name="part_start">{options(lo,hi-30,lo)}</select></label><label>結束時間<select name="part_end">{options(lo+30,hi,hi)}</select></label>'
-        content+=f'<details class="quiet-details"><summary>{"拆分 / 移動時段" if part else "移動這段任務"} · {stamp(lo)}–{stamp(hi)}</summary><form method="post" action="/">{hidden("move_block",ident,"schedule")}<input type="hidden" name="source_date" value="{timeline["date"]}"><input type="hidden" name="source_start" value="{stamp(timeline["start"])}"><input type="hidden" name="source_end" value="{stamp(timeline["end"])}">{part}<p class="hint">其餘時段留在原位。移到同一任務旁邊會自動合併。</p><label>移到日期<input type="date" name="new_date" value="{timeline["date"]}" required></label><label>開始時間{time_select("new_start",timeline["start"],"調整任務開始時間")}</label><button class="primary">移動這段任務</button></form></details>'
+        source=f'<input type="hidden" name="source_date" value="{timeline["date"]}"><input type="hidden" name="source_start" value="{stamp(lo)}"><input type="hidden" name="source_end" value="{stamp(hi)}">'
+        cuts=''.join(f'<button name="duration" value="{n}">{label}</button>' for n,label in ((30,'半小時'),(60,'1 小時'),(120,'2 小時')) if n<hi-lo)
+        panel=''
+        if cuts:
+            panel=f'<form method="post" action="/">{hidden("cut_tail",ident,"schedule")}{source}<strong>拆出最後一段</strong> · {stamp(lo)}–{stamp(hi)}<div class="hour-picks">{cuts}</div></form>'
+        if any(b['task_id']==ident and b['date']==timeline['date'] and (b['end']==lo or b['start']==hi) for b in state['calendar']):
+            panel+=f'<form method="post" action="/">{hidden("join_parts",ident,"schedule")}{source}<button class="join-parts">合併相連時段</button></form>'
+        content=content.replace('<hr>',panel+'<hr>',1)
+        content+=f'<details class="quiet-details"><summary>移動這段任務 · {stamp(lo)}–{stamp(hi)}</summary><form method="post" action="/">{hidden("move_block",ident,"schedule")}{source}<label>移到日期<input type="date" name="new_date" value="{timeline["date"]}" required></label><label>開始時間{time_select("new_start",lo,"調整任務開始時間")}</label><button class="primary">移動這段任務</button></form></details>'
     content=content.replace('class="edit-link"','data-bubble class="edit-link"')
     return bubble_shell(content,ident,tab,'任務詳情')
 
@@ -342,6 +345,9 @@ class Handler(BaseHTTPRequestHandler):
                 updated.update(language=language,workdays=workdays)
                 if changed:refresh(updated,today_hk(),propose=True,not_before=current_floor())
                 notice='設定已儲存。'
+            elif action in ('cut_tail','join_parts'):
+                adjust_parts(updated,data)
+                notice='已儲存。'
             elif action in ('confirm_move','keep_plan'):
                 decide(updated,action,data.get('revision',[''])[0],today_hk())
                 notice='已確認前移，新位置已成為正式安排。' if action=='confirm_move' else '已保留原安排，空出的時間留白。'

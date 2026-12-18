@@ -135,6 +135,7 @@
     }
     if (!form.closest('.anchor-bubble')) { saveScroll(); return; }
     event.preventDefault();
+    if(form.classList.contains('task-trash')&&!confirm(tr('確定刪除此任務？')))return;
     const button = event.submitter;
     const actions=form.closest('.anchor-bubble').querySelectorAll('.task-actions button');
     if (button?.closest('.task-actions')) actions.forEach(el=>el.disabled=true);
@@ -276,5 +277,13 @@
 
 document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-hours]');
-  if(button)button.form.elements.actual.value=button.dataset.hours;
+  if(button){
+    button.form.elements.actual.value=button.dataset.hours;
+    button.form.elements.actual.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+});
+
+document.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.name==='actual'&&input.form)input.form.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===Number(input.value))));
 });

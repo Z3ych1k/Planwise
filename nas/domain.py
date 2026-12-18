@@ -7,7 +7,7 @@ from planner import goal_progress, mutate, rank
 from storage import import_state
 from validation import normalize_fields
 from timetable import (available_cells, cells, decide, initialize, preview_parts,
-                       effort_action, refresh, move_block, update_windows)
+                       adjust_parts, effort_action, refresh, move_block, update_windows)
 
 
 def apply(state, action, fields, today, cutoff):
@@ -36,6 +36,8 @@ def apply(state, action, fields, today, cutoff):
         state.update(language=language, workdays=workdays)
         if changed:
             refresh(state, today, propose=True, not_before=cutoff)
+    elif action in ('cut_tail','join_parts'):
+        adjust_parts(state,data)
     elif action in ('confirm_move', 'keep_plan'):
         decide(state, action, data.get('revision', [''])[0], today)
     else:

@@ -275,6 +275,51 @@ def clean_calendar(state, today, not_before=0):
     return blocks_from_cells(result)
 
 
+def adjust_parts(state, data):
+    """Split the tail in place or join touching siblings, without rescheduling."""
+    def field(k):
+        return data.get(k,[''])[0]
+    blocks=state['calendar']
+    source=dict(task_id=field('id'),date=field('source_date'),
+                start=clock(field('source_start')),end=clock(field('source_end')))
+    if source not in blocks:
+        raise ValueError('這段安排已更新，請重新整理後再拖動。')
+    i=blocks.index(source)
+    if field('action')=='join_parts':
+        left,right=source['start'],source['end']
+        siblings=[b for b in blocks if b['date']==source['date'] and b['task_id']==source['task_id']]
+        while any(b['end']==left for b in siblings):
+            left=next(b['start'] for b in siblings if b['end']==left)
+        while any(b['start']==right for b in siblings):
+            right=next(b['end'] for b in siblings if b['start']==right)
+        blocks[:]=[b for b in blocks if not (b in siblings and left<=b['start']<right)]
+        blocks.append(dict(source,start=left,end=right))
+        blocks.sort(key=lambda b:(b['date'],b['start']))
+        return
+    duration=int(field('duration'))
+    cut=source['end']-duration
+    if duration not in (30,60,120) or cut<=source['start']:
+        raise ValueError('請選擇較短的時段。')
+    blocks[i:i+1]=[dict(source,end=cut),dict(source,start=cut)]
+
+
+def keep_cuts(previous, blocks):
+    """Retain user-created seams which still fall inside the same task."""
+    ends={(b['date'],b['task_id'],b['end']) for b in previous}
+    cuts={(b['date'],b['task_id'],b['start']) for b in previous} & ends
+    if not cuts:
+        return blocks
+    result=[]
+    for b in blocks:
+        start=b['start']
+        for m in range(start+30,b['end'],30):
+            if (b['date'],b['task_id'],m) in cuts:
+                result.append(dict(b,start=start,end=m))
+                start=m
+        result.append(dict(b,start=start))
+    return result
+
+
 def refresh(state, today, propose=False, not_before=0):
     """Recompute the active timetable and optionally stage a move proposal for approval.
 
@@ -293,6 +338,7 @@ def refresh(state, today, propose=False, not_before=0):
     Returns:
         None
     """
+    previous_blocks = state.get('calendar', [])
     valid = {}
     tasks = {t['id']: t for t in state['tasks'] if t['kind'] == 'deadline' and not t['completed']}
     for cell, ident in cells(state.get('pins', [])).items():
@@ -313,6 +359,7 @@ def refresh(state, today, propose=False, not_before=0):
     else:
         state['calendar'] = after
         state['proposal'] = None
+    state['calendar'] = keep_cuts(previous_blocks, state['calendar'])
     state['calendar_day'] = today.isoformat()
     state['calendar_model'] = 'events-v4'
 
@@ -512,7 +559,7 @@ def move_block(state, data, today, not_before=0):
     # Update both the active calendar and persistent pins to lock in the manual move
     mapping = {cell: ident for cell, ident in old.items() if cell not in source_cells}
     mapping.update({cell: task['id'] for cell in new_cells})
-    state['calendar'] = blocks_from_cells(mapping)
+    state['calendar'] = keep_cuts([b for b in state['calendar'] if b != original], blocks_from_cells(mapping))
     pins = {cell: ident for cell, ident in cells(state.get('pins', [])).items() if cell not in source_cells}
     retained = set(cells([original])) - source_cells
     pins.update({cell: task['id'] for cell in new_cells | retained})
