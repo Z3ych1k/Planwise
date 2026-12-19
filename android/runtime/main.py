@@ -9,6 +9,7 @@ import secrets
 import shutil
 from urllib.parse import parse_qs, urlencode, urlparse
 
+from insights import overview
 from planner import mutate, rank, spent_on, goal_progress
 from storage import empty_state, load_state, save_state, import_state, export_state
 from holidays import holiday_name, YEARS
@@ -48,26 +49,50 @@ def time_select(name,value='',label=''):
     return f'<select name="{name}" aria-label="{label}">{options}</select>'
 
 
+def duration(value):
+    return '半小時' if value==30 else f'{hours(value)} 小時'
+
+
+def summary(info):
+    warnings=[]
+    if info['overdue']:
+        warnings.append(f"已逾期 · {info['overdue']}")
+    if info['waiting']:
+        warnings.append(f"待確認完成 · {info['waiting']}")
+    if info['short']:
+        warnings.append('七日內到期仍欠 '+duration(info['short']))
+    status='　'.join(warnings) or ('七日內到期的任務已排妥' if info['due_count'] else '七日內沒有到期任務')
+    return (f'<div class="budget"><div>今日已安排 <b>{duration(info["planned"])}</b></div>'
+            f'<div>可自由運用 <b>{duration(info["free"])}</b></div>'
+            f'<small class="{"risk" if warnings else ""}">{status}</small></div>')
+
+
 def task_map(state,today,zoom):
     active=[t for t in state['tasks'] if not t['completed']]
+    info=overview(state,today,current_floor())
     dots=''
-    for category in (0,1,2,3):
-        group=sorted((t for t in active if rank(t,today)==category),key=lambda t:t['id'])
-        for index,t in enumerate(group):
-            # Positions inside each category only spread dots apart; they are not numeric scores.
-            columns=2 if len(active)<=12 else 4
-            x=(595 if category in (0,1) else 100)+(index%columns)*(200 if columns==2 else 94)+(index//columns%2)*12
-            y=(95 if category in (0,2) else 315)+(index//columns+1)*175/((len(group)+columns-1)//columns+1)+(index%columns)*8
-            title=t['title'][:7]+('…' if len(t['title'])>7 else '')
-            label_x,anchor=x+16,'start'
-            invested,target,fraction=goal_progress(state,t)
-            progress=f'<clipPath id="goal{category}_{index}"><circle cx="{x}" cy="{y}" r="7"/></clipPath><rect class="goal-fill" clip-path="url(#goal{category}_{index})" x="{x-8}" y="{y+7-14*fraction:g}" width="16" height="{14*fraction:g}"/>' if t['kind']=='goal' else ''
-            dots+=f'<a class="map-point tone-{category} {"goal" if t["kind"]=="goal" else ""}" href="{link(tab="map",task=t["id"],zoom=zoom)}" aria-label="查看 {h(t["title"])}"><title data-user>{h(t["title"])}</title><circle class="point-hit" cx="{x}" cy="{y}" r="24"/><circle class="point-dot" cx="{x}" cy="{y}" r="7"/>{progress}<text data-user class="point-label" x="{label_x}" y="{y+5:g}" text-anchor="{anchor}">{h(title)}</text></a>'
-    return f'''<section class="map-section"><div class="section-title"><div><span class="eyebrow">A LITTLE ROOM FOR EVERYTHING</span><h1>把心裡的事，輕輕放下。</h1></div><div class="zoom-tools" aria-label="地圖縮放"><a aria-label="縮小地圖" href="{link(tab='map',zoom=max(.75,zoom-.25))}">−</a><a aria-label="重設地圖縮放" href="{link(tab='map',zoom=1)}">{zoom*100:g}%</a><a aria-label="放大地圖" href="{link(tab='map',zoom=min(2,zoom+.25))}">＋</a></div></div><div class="map-viewport"><svg class="map-svg {'dense' if len(active)>12 else ''}" viewBox="0 0 1000 570" role="img" aria-label="任務座標圖，向右越重要，向上越緊急">
+    rows=''
+    for index,t in enumerate(sorted(active,key=lambda t:info['points'][t['id']]['y'])):
+        point=info['points'][t['id']]
+        x,y=point['x'],point['y']
+        category=(0 if t['important'] else 2)+(0 if point['urgent'] else 1)
+        title=h(t['title'][:7]+('…' if len(t['title'])>7 else ''))
+        label_x,anchor=(x-27,'end') if x>805 or 320<x<500 else (x+27,'start')
+        goal=t['kind']=='goal'
+        invested,target,fraction=goal_progress(state,t)
+        progress=f'<clipPath id="goal{index}"><circle cx="{x}" cy="{y}" r="7"/></clipPath><rect class="goal-fill" clip-path="url(#goal{index})" x="{x-8}" y="{y+7-14*fraction:g}" width="16" height="{14*fraction:g}"/>' if goal else ''
+        overdue=not goal and point['days']<0
+        href=link(tab='map',task=t['id'],zoom=zoom)
+        ring=f'<circle class="late-ring" cx="{x}" cy="{y}" r="11"/>' if overdue else ''
+        dots+=f'<a class="map-point tone-{category} {"goal" if goal else ""}" data-key="{h(t["id"])}" data-x="{x}" data-y="{y}" href="{href}" aria-label="查看 {h(t["title"])}"><title data-user>{h(t["title"])}</title><circle class="point-hit" cx="{x}" cy="{y}" r="35"/><g class="pin" transform="translate({x} {y}) scale(1.65) translate(-{x} -{y})">{ring}<circle class="point-dot" cx="{x}" cy="{y}" r="7"/>{progress}</g><text data-user class="point-label" x="{label_x}" y="{y+5}" text-anchor="{anchor}">{title}</text></a>'
+        detail=(f'{duration(invested)} · {fraction:.0%}' if goal else '待確認完成' if t.get('awaiting') else '已逾期' if overdue else '尚欠 '+duration(point["missing"]) if point['missing'] else t['due'][5:].replace('-','/')+' 截止')
+        rows+=f'<a data-bubble class="task-row" href="{href}"><span data-user>{h(t["title"])}</span><b>{detail} ›</b></a>'
+    listing=f'<details class="map-list"><summary>全部任務 · {len(active)}</summary>{rows}</details>' if rows else ''
+    return f'''<section class="map-section"><div class="section-title"><div><span class="eyebrow">A LITTLE ROOM FOR EVERYTHING</span><h1>任務地圖</h1></div><div class="zoom-tools" aria-label="地圖縮放"><a aria-label="縮小地圖" href="{link(tab='map',zoom=max(.75,zoom-.25))}">−</a><a aria-label="重設地圖縮放" href="{link(tab='map',zoom=1)}">{zoom*100:g}%</a><a aria-label="放大地圖" href="{link(tab='map',zoom=min(2,zoom+.25))}">＋</a></div></div><div class="map-viewport"><svg class="map-svg {'dense' if len(active)>12 else ''} {'magnified' if zoom>=1.5 else ''}" viewBox="0 0 1000 570" role="group" aria-label="任務座標圖，向右越重要，向上越緊急">
 <defs><pattern id="paperdots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.7" fill="#c8c2b6" opacity=".32"/></pattern></defs><rect width="1000" height="570" fill="url(#paperdots)"/>
 <path class="wash wash-amber" d="M55 55 Q270 40 484 58 L480 278 Q280 285 55 276Z"/><path class="wash wash-rose" d="M518 57 Q750 42 945 65 L947 279 Q730 281 519 275Z"/><path class="wash wash-sage" d="M519 310 Q730 298 946 315 L943 520 Q740 532 520 515Z"/><path class="wash wash-gray" d="M55 310 Q280 300 480 313 L481 520 Q270 530 57 515Z"/>
 <path class="axis axis-x" d="M34 292 Q270 286 500 294 T965 290 M950 281 L966 290 L951 301"/><path class="axis axis-y" d="M500 545 Q507 400 501 287 T504 25 M493 40 L504 24 L515 40"/>
-<text class="axis-label" x="522" y="33">更緊急 ↑</text><text class="axis-label" x="831" y="558">更重要 →</text><text class="region-label" x="75" y="87">緊急・較不重要</text><text class="region-label" x="540" y="87">緊急・重要</text><text class="region-label" x="75" y="502">不緊急・較不重要</text><text class="region-label" x="540" y="502">不緊急・重要</text>{dots}</svg></div><div class="map-footer"><span>● 有 DDL　◔ 長期目標隨投入填滿</span><span>點一下看詳情 · 放大可看更多</span></div></section>'''
+<text class="axis-label" x="522" y="33">更緊急 ↑</text><text class="axis-label" x="831" y="558">更重要 →</text><text class="region-label" x="75" y="84">緊急・較不重要</text><text class="region-label" x="540" y="87">緊急・重要</text><text class="region-label" x="75" y="502">不緊急・較不重要</text><text class="region-label" x="540" y="502">不緊急・重要</text>{dots}</svg></div><div class="map-footer"><span>● 有 DDL　◔ 長期目標隨投入填滿</span><span>左右拖動調整重要程度</span></div><details class="help"><summary>ⓘ 使用說明</summary>七日內餘量不足或只剩一小時時，圓點會上移。紅圈代表已逾期。<p>圓點填滿代表投入達到參考工時，不代表目標已完成。</p></details>{listing}</section>'''
 
 
 def proposal_panel(state):
@@ -116,12 +141,12 @@ def render_calendar(state,today,styles,span='week',offset=0):
             title=block['title']
             repeat=' ↻' if block['repeat']!='none' else ''
             group='私人時間' if block['category']=='private' else '固定事項'
-            content+=f'<a data-bubble class="event scheduled-event {block["category"]}-event" id="{uid}" href="{link(tab="schedule",event=block["event_id"],occurrence_date=block["occurrence_date"])}" data-entity="event" data-id="{h(block["event_id"])}" data-occurrence="{block["occurrence_date"]}" data-date="{day}" data-start="{block["start"]}" data-end="{block["end"]}" data-draggable="{str(whole).lower()}" draggable="false" aria-label="{h(title)} {day} {stamp(block["start"])}–{stamp(block["end"])} {group}"><span class="event-kind">{group}{repeat}</span><b data-user>{h(title)}</b><small>{stamp(block["start"])}–{stamp(block["end"])}</small></a>'
+            content+=f'<a data-bubble class="event scheduled-event {"short-slot" if block["end"]-block["start"]==30 else ""} {block["category"]}-event" id="{uid}" href="{link(tab="schedule",event=block["event_id"],occurrence_date=block["occurrence_date"])}" data-entity="event" data-id="{h(block["event_id"])}" data-occurrence="{block["occurrence_date"]}" data-date="{day}" data-start="{block["start"]}" data-end="{block["end"]}" data-draggable="{str(whole).lower()}" draggable="false" aria-label="{h(title)} {day} {stamp(block["start"])}–{stamp(block["end"])} {group}"><span class="event-kind">{group}{repeat}</span><b data-user>{h(title)}</b><small>{stamp(block["start"])}–{stamp(block["end"])}</small></a>'
         for j,b in enumerate(state['work_log']):
             if b['date']!=day or 'start' not in b: continue
             uid=f'actual{dt.day}_{j}'
             styles.append(f'#{uid}{{top:{b["start"]}px;height:{b["end"]-b["start"]}px}}')
-            content+=f'<a data-bubble class="event worked" id="{uid}" href="{link(tab="schedule",task=b["task_id"],log=j)}"><b data-user>{h(b["title"])}</b><small>{stamp(b["start"])}–{stamp(b["end"])}</small></a>'
+            content+=f'<a data-bubble class="event worked {"short-slot" if b["end"]-b["start"]==30 else ""}" id="{uid}" href="{link(tab="schedule",task=b["task_id"],log=j)}"><b data-user>{h(b["title"])}</b><small>{stamp(b["start"])}–{stamp(b["end"])}</small></a>'
         for index,(block,cls) in enumerate(display):
             if block['date']!=day:continue
             task=tasks[block['task_id']]
@@ -130,26 +155,42 @@ def render_calendar(state,today,styles,span='week',offset=0):
             description='原位置' if 'origin' in cls else '建議位置' if 'destination' in cls else '已確認安排'
             borrowed=bool(set(cells([block])).intersection(private_cells))
             caption=description if 'ghost' in cls or 'origin' in cls else '借用私人時間' if borrowed else '手動安排' if any(set(cells([block])).intersection(cells([pin])) for pin in state.get('pins',[])) else ''
-            content+=f'<a data-bubble class="event tone-{rank(task,today)} {cls} {"borrowed" if borrowed else ""}" id="{uid}" href="{link(tab="schedule",task=task["id"],span=span,day=offset)}" data-entity="task" data-id="{h(task["id"])}" data-date="{day}" data-start="{block["start"]}" data-end="{block["end"]}" data-draggable="{str(cls.startswith("solid")).lower()}" draggable="false" aria-label="{h(task["title"])} {day} {stamp(block["start"])}–{stamp(block["end"])} {description}"><span class="event-kind">{caption}</span><b data-user>{h(task["title"])}</b><small>{stamp(block["start"])}–{stamp(block["end"])}</small></a>'
+            content+=f'<a data-bubble class="event {"short-slot" if block["end"]-block["start"]==30 else ""} tone-{rank(task,today)} {cls} {"borrowed" if borrowed else ""}" id="{uid}" href="{link(tab="schedule",task=task["id"],span=span,day=offset)}" data-entity="task" data-id="{h(task["id"])}" data-date="{day}" data-start="{block["start"]}" data-end="{block["end"]}" data-draggable="{str(cls.startswith("solid")).lower()}" draggable="false" aria-label="{h(task["title"])} {day} {stamp(block["start"])}–{stamp(block["end"])} {description}"><span class="event-kind">{caption}</span><b data-user>{h(task["title"])}</b><small>{stamp(block["start"])}–{stamp(block["end"])}</small></a>'
         columns+=f'<div class="day-column" data-date="{day}" data-first-minute="0">{content}</div>'
     total=len(available_cells(state,today,current_floor()).difference(cells(state.get('calendar',[]))))*30
     upcoming=[dict(b,title=tasks[b['task_id']]['title']) for b in state.get('calendar',[])]+instances
     first_up=next((b for b in sorted(upcoming,key=lambda b:(b['date'],b['start'])) if b['date']>today.isoformat() or b['end']>current_floor()),None)
     next_up=f'{first_up["date"][5:]} {stamp(first_up["start"])} · <span data-user>{h(first_up["title"])}</span>' if first_up else '暫時沒有安排'
     _,missing=candidate(state,today,current_floor())
-    warning=''.join(f'<li><span data-user>{h(t["title"])}</span> · {hours(left)} h：'+{'overdue':'已逾期。','deadline_capacity':'期限前空檔不足。','outside_week':'尚未排入本週，期限在七天以外。'}[reason]+'</li>' for t,left,reason in missing)
+    warning=''.join(f'<li><span data-user>{h(t["title"])}</span> · {duration(left)}：'+{'overdue':'已逾期。','deadline_capacity':'期限前空檔不足。','outside_week':'尚未排入本週，期限在七天以外。'}[reason]+'</li>' for t,left,reason in missing)
     dates=''.join(f'<a class="{"selected" if i==offset else ""}" href="{link(tab="schedule",span="day",day=i)}">{(today+timedelta(days=i)).day}</a>' for i in range(7)) if span=='day' else ''
     jump=''.join(f'<button type="button" data-scroll-hour="{hour}">{label}</button>' for hour,label in [(0,'00–08'),(8,'08–16'),(16,'16–24'),(max(0,current_floor()//60-1),'現在')])
     guide='<div class="setup-hint">先把課程、輪班和睡眠／私人時間放進「事項」。未被佔用的時間才是可管理空檔；此處沒有預設上班時段。<a href="/?tab=events">去設定 →</a></div>' if not state.get('events') else ''
     calendar_warning='<p class="hint">目前只內置 2026–2027 香港公眾假期；其他年份僅按工作星期區分。</p>' if today.year not in YEARS or (today+timedelta(days=6)).year not in YEARS else ''
-    return f'''<section class="calendar-section"><div class="section-title"><div><span class="eyebrow">FIRST LIFE, THEN THE GAPS</span><h1>{today.year} 年 {today.month} 月 <small>的時間留白</small></h1></div><div class="view-toggle"><a class="{'selected' if span=='week' else ''}" href="{link(tab='schedule',span='week')}">週總覽</a><a class="{'selected' if span=='day' else ''}" href="{link(tab='schedule',span='day',day=offset)}">單日</a></div></div>{guide}{calendar_warning}<div class="up-next"><span>接下來</span><b>{next_up}</b><a href="/?tab=events">事項與私人時間 ↗</a></div>{proposal_panel(state)}<div class="calendar-toolbar"><div class="calendar-legend"><span>■ DDL 任務</span><span>■ 固定事項</span><span>▧ 私人時間</span><span class="legend-ghost">半透明：待確認</span></div><div class="time-jump">{jump}</div></div><div class="day-picker">{dates}</div><p class="mobile-calendar-hint">週總覽可看七天；點日期可展開完整單日。</p><div class="calendar-scroll {'single-day' if span=='day' else ''}" data-initial-hour="{max(0,current_floor()//60-1)}"><div class="time-table"><div class="clockheads">{heads}</div><div class="clockbody"><div class="time-axis">{labels}</div>{columns}</div></div></div><p class="calendar-foot">00:00–24:00 · 半小時一格 · 點選展開氣泡，拖動調整<span>未佔用空檔 {hours(max(total,0))} h</span></p>{f'<details class="quiet-details"><summary>待留意的任務 · {len(missing)}</summary><ul>{warning}</ul></details>' if missing else ''}</section>'''
+    return f'''<section class="calendar-section"><div class="section-title"><div><span class="eyebrow">FIRST LIFE, THEN THE GAPS</span><h1>{today.year} 年 {today.month} 月 <small>的時間留白</small></h1></div><div class="view-toggle"><a class="{'selected' if span=='week' else ''}" href="{link(tab='schedule',span='week')}">週總覽</a><a class="{'selected' if span=='day' else ''}" href="{link(tab='schedule',span='day',day=offset)}">單日</a></div></div>{summary(overview(state,today,current_floor()))}{calendar_warning}<div class="up-next"><span>接下來</span><b>{next_up}</b><a href="/?tab=events">事項與私人時間 ↗</a></div>{proposal_panel(state)}<div class="calendar-toolbar"><div class="time-jump">{jump}<details class="help"><summary aria-label="使用說明">ⓘ</summary><div class="calendar-legend"><span>■ DDL 任務</span><span>■ 固定事項</span><span>▧ 私人時間</span><span class="legend-ghost">半透明：待確認</span></div>{guide}<p>週總覽可看七天；點日期可展開完整單日。</p></details></div></div><div class="day-picker">{dates}</div><div class="calendar-scroll {'single-day' if span=='day' else ''}" data-initial-hour="{max(0,current_floor()//60-1)}"><div class="time-table"><div class="clockheads">{heads}</div><div class="clockbody"><div class="time-axis">{labels}</div>{columns}</div></div></div><p class="calendar-foot">00:00–24:00 · 半小時一格 · 點選展開氣泡，拖動調整<span>未佔用空檔 {duration(max(total,0))}</span></p>{f'<details class="quiet-details"><summary>待留意的任務 · {len(missing)}</summary><ul>{warning}</ul></details>' if missing else ''}</section>'''
 
 
-def log_fields(today,day,start,amount):
-    picks='<div class="hour-picks">'+''.join(f'<button type="button" aria-pressed="{str(float(amount)==n).lower()}" data-hours="{n}">{label}</button>' for n,label in ((0.5,'半小時'),(1,'1 小時'),(2,'2 小時')))+'</div>'
-    return (f'<label>實際投入日期<input type="date" name="log_date" max="{today}" value="{day}" required></label>'
-            f'<label>實際開始時間{time_select("session_start",start,"實際開始時間")}</label>'
-            f'<label>實際投入（小時）<input type="number" name="actual" value="{amount}" min="0.5" max="24" step="0.5" required></label>{picks}')
+def shortcuts(field, amount):
+    buttons=''.join(f'<button type="button" aria-pressed="{str(float(amount)==n).lower()}" data-hours="{n}">{label}</button>' for n,label in ((0.5,'半小時'),(1,'1 小時'),(2,'2 小時')))
+    return f'<div class="hour-picks" data-field="{field}">{buttons}<button type="button" data-custom aria-label="自訂工時">＋</button></div>'
+
+
+def log_fields(today,day,start,amount,auto=False):
+    show=' open' if amount not in (0.5,1,2) else ''
+    return (f'{shortcuts("actual",amount)}<details class="log-options" data-today="{today}" data-auto="{int(auto)}" data-start="{start}"{show}>'
+            f'<summary><span data-range>{"今日" if str(day)==str(today) else day} {stamp(start)}–{stamp(int(start+amount*60))} · {duration(int(amount*60))}</span></summary>'
+            f'<label>實際投入（小時）<input type="number" name="actual" value="{amount}" min="0.5" max="24" step="0.5" required></label>'
+            f'<label>實際投入日期<input type="date" name="log_date" max="{today}" value="{day}" required></label>'
+            f'<label>實際開始時間{time_select("session_start",start,"實際開始時間")}</label></details>')
+
+
+def default_start(state,today,timeline):
+    # Prefer a selected session today. Never prefill a future day's session as today.
+    if timeline and timeline['date']==today.isoformat():
+        return timeline['start']
+    latest=max(0,current_floor()-30)
+    used=occupied(state,today.isoformat())
+    return next((m for m in range(latest,-1,-30) if m not in used),latest)
 
 
 def task_bubble(state,today,ident,edit,tab,query=None):
@@ -157,42 +198,55 @@ def task_bubble(state,today,ident,edit,tab,query=None):
     t=next((t for t in state['tasks'] if t['id']==ident),{})
     logs=[(i,r) for i,r in enumerate(state['work_log']) if r['task_id']==ident]
     total=sum(r['minutes'] for _,r in logs)
-    history='<details><summary>投入紀錄</summary>'
+    history=f'<details class="log-history"><summary>已投入 · {duration(total)}<span hidden>投入紀錄</span></summary>'
     for i,r in logs:
         if 'start' not in r: continue
         history+=f'<p><a data-bubble href="{link(tab=tab,task=ident,log=i)}">{r["date"]} · {stamp(r["start"])}–{stamp(r["end"])}</a></p>'
         if query.get('log')==[str(i)]:
             key=''.join(f'<input type="hidden" name="old_{k}" value="{r[k]}">' for k in ('date','start','minutes'))
             return bubble_shell(f'<h2 data-user>{h(r["title"])}</h2><form method="post" action="/">{hidden("edit_log",ident,tab)}{key}{log_fields(today,r["date"],r["start"],r["minutes"]/60)}<button class="primary">儲存</button></form><form method="post" action="/">{hidden("remove_log",ident,tab)}{key}<button class="text-button danger">撤銷紀錄</button></form>')
-    history=history+'</details>' if any('start' in r for _,r in logs) else ''
+    history=history+'</details>' if any('start' in r for _,r in logs) else f'<p>已投入 · {duration(total)}</p>'
     if t and not edit and (t['completed'] or t.get('awaiting')):
         done=t['completed']
         message='✓ 已完成 · '+t['completed_on'] if done else '預計工時已用完，任務完成了嗎？'
         label='恢復為待完成' if done else '追加工時'
         extra='<label>剩餘工時（小時）<input name="extra" type="number" min="0.5" max="1000" step="0.5" value="1" required></label>' if t['kind']=='deadline' else ''
+        if extra:
+            extra=shortcuts("extra",1)+extra
         finish='' if done else '<button class="primary" form="finish-now">標記完成</button>'
-        return bubble_shell(f'<h2 data-user>{h(t["title"])}</h2><p>累計投入 · {hours(total)} h</p><p>{message}</p><form id="finish-now" method="post" action="/">{hidden("complete",ident,tab)}</form><form id="extra" method="post" action="/">{hidden("reopen" if done else "extend",ident,tab)}{extra}</form><div class="task-actions">{finish}<button class="primary" form="extra">{label}</button></div>{history}')
+        return bubble_shell(f'<h2 data-user>{h(t["title"])}</h2><p>{message}</p><form id="finish-now" method="post" action="/">{hidden("complete",ident,tab)}</form><form id="extra" method="post" action="/">{hidden("reopen" if done else "extend",ident,tab)}{extra}</form><div class="task-actions">{finish}<button class="primary" form="extra">{label}</button></div>{history}')
     values=t if edit else {}
     if t and not edit:
         timeline=next((b for b in state.get('calendar',[]) if b['task_id']==ident and (not query.get('source_date') or b['date']==query['source_date'][0]) and (not query.get('source_start') or stamp(b['start'])==query['source_start'][0])),None)
-        begin=timeline['start'] if timeline else min(current_floor(),1410)
-        title=h(t['title'])
-        if t['completed']:
-            content=f'<h2 data-user>{title}</h2><p>✓ 已完成 · {t["completed_on"]}</p>'
-        else:
+        if not query.get('source_date'):
+            timeline=None
+        begin=default_start(state,today,timeline)
+        point=overview(state,today,current_floor())['points'][ident]
+        info=''
+        if t['kind']=='goal':
             invested,target,fraction=goal_progress(state,t)
-            goal_note=f'<p><span>累計投入</span> {hours(invested)} / {hours(target)} h · {fraction:.0%}</p><p class="hint">圓點填滿代表投入達到參考工時，不代表目標已完成。</p>' if t['kind']=='goal' else ''
-            timing=f'DDL {t["due"]} · 剩餘 {hours(t["minutes"])} h' if t['kind']=='deadline' else '長期目標 · 有空再做'
-            if t["kind"]=="deadline": goal_note+=f"<p>累計投入 · {hours(total)} h</p>"
-            content=f'''<span data-user class="eyebrow">{h(t['course'])}</span><h2 data-user>{title}</h2><p>{timing}</p>{goal_note}{history}<a class="edit-link" href="{link(tab=tab,edit=ident)}">編輯任務 ↗</a><hr><h3>這次做了多少？</h3><form id="progress-form" method="post" action="/">{hidden('progress',ident,tab)}{log_fields(today,today,begin,0.5)}</form>
-            <p class="hint">標記完成只會釋放餘下排程，不會新增工時。</p>
+            last=point['last'] or '尚未投入'
+            info=f'<div class="goal-meter"><progress max="{target}" value="{min(invested,target)}"></progress><b>{fraction:.0%}</b></div><p>目標 · {duration(target)}</p><p>本週投入 · {duration(point["week"])}　上次 · {last}</p>'
+        else:
+            deadline=t['due'][5:].replace('-','/') if t['due'][:4]==str(today.year) else t['due']
+            info=f'<p>{deadline} 截止 · 剩餘 {duration(t["minutes"])}</p>'
+            if point['days']<0:
+                info+='<p class="risk">已逾期</p>'
+            elif point['missing']:
+                info+=f'<p class="risk">期限前尚欠 {duration(point["missing"])}</p>'
+            elif point['slack'] is not None and point['slack']<=60:
+                info+=f'<p class="risk">期限前可調動 · {duration(max(0,point["slack"]))}</p>'
+        if timeline:
+            info=f'<p>{timeline["date"][5:]} · {stamp(timeline["start"])}–{stamp(timeline["end"])} · {duration(timeline["end"]-timeline["start"])}</p>'
+        content=f'''<div class="task-heading"><h2 data-user>{h(t["title"])}</h2><a class="edit-link" aria-label="編輯任務" href="{link(tab=tab,edit=ident)}">✎</a></div>{info}{history}<hr><h3>今次投入</h3>
+            <form id="progress-form" method="post" action="/">{hidden('progress',ident,tab)}{log_fields(today,today,begin,0.5,not timeline or timeline["date"]!=today.isoformat())}</form>
             <form id="complete-form" method="post" action="/">{hidden('complete',ident,tab)}</form>
             <div class="task-actions">
               <button class="primary" type="submit" form="progress-form">記錄時間</button>
               <button class="primary" type="submit" form="complete-form">標記完成</button>
             </div><form class="task-trash" method="post" action="/">{hidden('delete',ident,tab)}<button aria-label="刪除此任務"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button></form>'''
     else:
-        content=f'''<span class="eyebrow">JUST ONE SMALL THING</span><h2>{'編輯任務' if t else '記下一件事'}</h2><form method="post" action="/">{hidden('save',t.get('id',''),tab)}<label>任務名稱<input name="title" maxlength="100" value="{h(values.get('title',''))}" placeholder="例如：小組報告、日語 N1" required></label><label>類型<select name="kind"><option value="deadline">有 DDL 的任務</option><option value="goal" {'selected' if values.get('kind')=='goal' else ''}>有空再做的長期目標</option></select></label><label>分類（可留空）<input name="course" maxlength="60" value="{h(values.get('course',''))}"></label><div class="form-pair"><label>截止日期<input type="date" name="due" value="{values.get('due',(today+timedelta(days=3)).isoformat())}"></label><label>剩餘工時（h）<input type="number" name="hours" min="0.5" step="0.5" max="1000" value="{hours(values.get('minutes') or 60)}"></label></div><p class="hint">長期目標不用填期限或剩餘工時。</p><label class="goal-target">圓點填滿參考工時（h）<input name="target_hours" type="number" min="0.5" max="1000" step="0.5" value="{hours(values.get('target_minutes',600))}"></label><p class="hint goal-target">預設 10 小時，可自行修改；只用於圓點顯示，不會自動排程或標記完成。</p><label>最早開始日（可留空）<input name="start" type="date" value="{values.get('start','')}"></label><label>重要程度<select name="important"><option value="yes">重要</option><option value="no" {'selected' if values and not values['important'] else ''}>較不重要</option></select></label><button class="primary">{'儲存修改' if t else '加入任務'}</button></form>'''
+        content=f'''<span class="eyebrow">JUST ONE SMALL THING</span><h2>{'編輯任務' if t else '記下一件事'}</h2><form method="post" action="/">{hidden('save',t.get('id',''),tab)}<label>任務名稱<input name="title" maxlength="100" value="{h(values.get('title',''))}" placeholder="例如：小組報告、日語 N1" required></label><label>類型<select name="kind"><option value="deadline">有 DDL 的任務</option><option value="goal" {'selected' if values.get('kind')=='goal' else ''}>有空再做的長期目標</option></select></label><div class="form-pair"><label>截止日期<input type="date" name="due" value="{values.get('due',(today+timedelta(days=3)).isoformat())}"></label><label>{'剩餘工時（小時）' if edit and t else '預計工時（小時）'}<input type="number" name="hours" min="0.5" step="0.5" max="1000" value="{hours(values.get('minutes') or 60)}"></label></div><label class="goal-target">圓點填滿參考工時（小時）<input name="target_hours" type="number" min="0.5" max="1000" step="0.5" value="{hours(values.get('target_minutes',600))}"></label><details class="advanced"><summary>更多設定</summary><label>分類（可留空）<input name="course" maxlength="60" value="{h(values.get('course',''))}"></label><label>最早開始日（可留空）<input name="start" type="date" value="{values.get('start','')}"></label><label>重要程度<select name="important"><option value="yes">重要</option><option value="no" {'selected' if values and not values['important'] else ''}>較不重要</option></select></label></details><button class="primary">{'儲存修改' if t else '加入任務'}</button></form>'''
     if t and not edit and not t['completed'] and timeline and query.get("source_date"):
         lo,hi=timeline['start'],timeline['end']
         source=f'<input type="hidden" name="source_date" value="{timeline["date"]}"><input type="hidden" name="source_start" value="{stamp(lo)}"><input type="hidden" name="source_end" value="{stamp(hi)}">'
@@ -202,7 +256,7 @@ def task_bubble(state,today,ident,edit,tab,query=None):
             panel=f'<form method="post" action="/">{hidden("cut_tail",ident,"schedule")}{source}<strong>拆出最後一段</strong> · {stamp(lo)}–{stamp(hi)}<div class="hour-picks">{cuts}</div></form>'
         if any(b['task_id']==ident and b['date']==timeline['date'] and (b['end']==lo or b['start']==hi) for b in state['calendar']):
             panel+=f'<form method="post" action="/">{hidden("join_parts",ident,"schedule")}{source}<button class="join-parts">合併相連時段</button></form>'
-        content=content.replace('<hr>',panel+'<hr>',1)
+        if panel: content+='<hr>'+panel
         content+=f'<details class="quiet-details"><summary>移動這段任務 · {stamp(lo)}–{stamp(hi)}</summary><form method="post" action="/">{hidden("move_block",ident,"schedule")}{source}<label>移到日期<input type="date" name="new_date" value="{timeline["date"]}" required></label><label>開始時間{time_select("new_start",lo,"調整任務開始時間")}</label><button class="primary">移動這段任務</button></form></details>'
     content=content.replace('class="edit-link"','data-bubble class="edit-link"')
     return bubble_shell(content,ident,tab,'任務詳情')
@@ -243,14 +297,14 @@ def events_panel(state,today):
             weekly=' · '+' / '.join('週'+'一二三四五六日'[i] for i in e['weekdays']) if e['repeat']=='weekly' else ''
             rows+=f'<a data-bubble class="routine-row {category}-row" data-id="{h(e["id"])}" href="{link(tab="events",event=e["id"])}"><span class="routine-icon">{"◷" if category=="fixed" else "☾"}</span><span><b data-user>{h(e["title"])}</b><small>{e["date"]} 起 · {labels[e["repeat"]]}{weekly} · {stamp(e["start"])}–{end}{" 翌日" if e["end"]>1440 else ""}</small></span><span>↗</span></a>'
         groups+=f'<section class="routine-group"><div><h2>{title}</h2><p>{subtitle}</p></div>{rows or "<p class=empty-routine>還沒有設定，按右上角加入。</p>"}</section>'
-    return f'''<section class="routines-section"><div class="section-title"><div><span class="eyebrow">MAKE THE FOUNDATION FIRST</span><h1>先放生活，再安排空檔。</h1></div><a data-bubble class="add-button" href="/?tab=events&event_new=1">＋ 加入事項</a></div><p class="routine-intro">沒有預設 08:00–16:00 的工作時間。你填入的課程、班次及私人時間會先被保留，其餘才是可規劃空檔。</p><form class="private-policy" method="post" action="/">{hidden('save_policy',tab='events')}<label class="check"><input type="checkbox" name="borrow_private" value="yes" {'checked' if state.get('borrow_private') else ''}>允許緊急 DDL 借用私人時間</label><p>預設關閉。開啟後，只在普通空檔不足、且期限在三天內時借用；固定事項始終不能被佔用，借用的格子會標示出來。</p><button class="secondary">儲存私人時間設定</button></form>{groups}{settings_panel(state,today)}</section>'''
+    return f'''<section class="routines-section"><div class="section-title"><div><span class="eyebrow">MAKE THE FOUNDATION FIRST</span><h1>事項與設定</h1></div><a data-bubble class="add-button" href="/?tab=events&event_new=1">＋ 加入事項</a></div><details class="help"><summary>ⓘ 使用說明</summary><p class="routine-intro">沒有預設 08:00–16:00 的工作時間。你填入的課程、班次及私人時間會先被保留，其餘才是可規劃空檔。</p></details><form class="private-policy" method="post" action="/">{hidden('save_policy',tab='events')}<label class="check"><input type="checkbox" name="borrow_private" value="yes" {'checked' if state.get('borrow_private') else ''}>允許緊急 DDL 借用私人時間</label><details class="help"><summary>ⓘ 使用說明</summary><p>預設關閉。開啟後，只在普通空檔不足、且期限在三天內時借用；固定事項始終不能被佔用，借用的格子會標示出來。</p></details><button class="secondary">儲存私人時間設定</button></form>{groups}{settings_panel(state,today)}</section>'''
 
 
 def settings_panel(state,today):
     language=state.get('language','zh-Hant')
     options=''.join(f'<option value="{key}" {"selected" if language==key else ""}>{label}</option>' for key,label in [('zh-Hant','繁體中文'),('zh-Hans','简体中文'),('en','English')])
     weekdays=''.join(f'<label class="check"><input type="checkbox" name="workdays" value="{i}" {"checked" if i in state.get("workdays",[0,1,2,3,4]) else ""}>週{"一二三四五六日"[i]}</label>' for i in range(7))
-    return f'''<section class="settings-card"><h2>偏好設定</h2><form method="post" action="/">{hidden('save_settings',tab='events')}<label>語言<select name="language">{options}</select></label><h3>我的工作星期</h3><div class="workday-picker">{weekdays}</div><p>工作日＝選定星期扣除香港公眾假期；其餘為假日。此設定只影響重複規則，不會封鎖整天。</p><p>已內置 2026–2027 香港公眾假期，週日亦為公眾假期。其他年份僅按工作星期區分，請自行核對。</p><button class="secondary">儲存設定</button></form><p><a href="https://www.gov.hk/tc/about/abouthk/holiday/index.htm" target="_blank" rel="noopener">香港政府公眾假期資料 ↗</a></p></section><section class="settings-card"><h2>資料導入／導出</h2><p>備份包含任務、投入紀錄、事項、手動安排及偏好設定。網頁版與 Android 使用相同 JSON 格式。</p><a class="add-button" id="export-data" href="/export" download="Planwise-backup.json">導出 JSON 備份</a><form id="import-form" method="post" action="/">{hidden('import_data',tab='events')}<label>選擇 JSON 備份<input id="import-file" type="file" accept=".json,application/json"></label><label>備份內容<textarea id="backup-json" name="backup_json" rows="4" maxlength="2000000" placeholder="也可貼上 JSON 備份內容" required></textarea></label><p id="import-preview" role="status"></p><label class="check"><input type="checkbox" name="replace_confirm" value="yes" required>我確認以此備份取代目前資料</label><p>導入會取代目前資料；先驗證檔案並自動備份原資料。建議先導出，方便還原。</p><button class="primary">驗證並導入</button></form></section>'''
+    return f'''<section class="settings-card"><h2>偏好設定</h2><form method="post" action="/">{hidden('save_settings',tab='events')}<label>語言<select name="language">{options}</select></label><h3>我的工作星期</h3><div class="workday-picker">{weekdays}</div><details class="help"><summary>ⓘ 使用說明</summary><p>工作日＝選定星期扣除香港公眾假期；其餘為假日。此設定只影響重複規則，不會封鎖整天。</p><p>已內置 2026–2027 香港公眾假期，週日亦為公眾假期。其他年份僅按工作星期區分，請自行核對。</p></details><button class="secondary">儲存設定</button></form><p><a href="https://www.gov.hk/tc/about/abouthk/holiday/index.htm" target="_blank" rel="noopener">香港政府公眾假期資料 ↗</a></p></section><section class="settings-card"><h2>資料導入／導出</h2><p>備份包含任務、投入紀錄、事項、手動安排及偏好設定。網頁版與 Android 使用相同 JSON 格式。</p><a class="add-button" id="export-data" href="/export" download="Planwise-backup.json">導出 JSON 備份</a><form id="import-form" method="post" action="/">{hidden('import_data',tab='events')}<label>選擇 JSON 備份<input id="import-file" type="file" accept=".json,application/json"></label><label>備份內容<textarea id="backup-json" name="backup_json" rows="4" maxlength="2000000" placeholder="也可貼上 JSON 備份內容" required></textarea></label><p id="import-preview" role="status"></p><label class="check"><input type="checkbox" name="replace_confirm" value="yes" required>我確認以此備份取代目前資料</label><p>導入會取代目前資料；先驗證檔案並自動備份原資料。建議先導出，方便還原。</p><button class="primary">驗證並導入</button></form></section>'''
 
 
 def render(state,notice='',edit='',demo=False,query=None):
@@ -306,6 +360,8 @@ class Handler(BaseHTTPRequestHandler):
         elif route.path=='/':
             initialize(self.server.state,today_hk(),current_floor())
             self.reply(200,render(self.server.state,self.server.notice,demo=self.server.demo,query=parse_qs(route.query)))
+            if not self.server.read_only:
+                self.server.notice=''
         else:
             self.reply(404,'Not found')
 
@@ -397,6 +453,8 @@ class Handler(BaseHTTPRequestHandler):
         ident=data.get('id',[''])[0]
         if action in ('progress','edit_log','remove_log') and any(t['id']==ident and t.get('awaiting') for t in updated['tasks']):
             redirect='/?'+urlencode(dict(tab=tab,task=ident))
+        if action=='importance':
+            redirect='/?'+urlencode(dict(tab='map',zoom=data.get('zoom',['1'])[0]))
         if self.headers.get('Accept')=='application/json':
             self.reply(200,json.dumps(dict(ok=True,redirect=redirect,message=translate(notice,self.server.state.get('language','zh-Hant'))),ensure_ascii=False),'application/json')
             return

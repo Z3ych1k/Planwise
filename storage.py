@@ -90,6 +90,8 @@ def migrate(raw):
             raise ValueError('圓點參考工時不正確。')
         if 'target_minutes' in t:
             t['target_minutes'] = target
+        if 'importance' in t and (type(t['importance']) is not int or not 0<=t['importance']<=100 or (t['importance']>=50)!=t['important']):
+            raise ValueError('請檢查重要程度。')
         if 'estimate_total' in t and (type(t['estimate_total']) is not int or not 0<=t['estimate_total']<=7300000):
             raise ValueError('預計工時不正確。')
         if t['kind'] == 'deadline':

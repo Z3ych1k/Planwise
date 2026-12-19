@@ -1,4 +1,5 @@
 """Translate the JSON API into the existing scheduling rules."""
+from insights import overview
 from datetime import timedelta
 
 from events import cancel_occurrence, move_occurrence, occurrences, save_event
@@ -57,7 +58,7 @@ def apply(state, action, fields, today, cutoff):
             update_windows(state, data, today)
         elif action == 'full_day':
             state['time_model'] = 'free'
-        elif action in ('save','delete','progress','complete','extend','reopen','edit_log','remove_log'):
+        elif action in ('importance','save','delete','progress','complete','extend','reopen','edit_log','remove_log'):
             effort_action(state,data,today)
         else:
             raise ValueError('Unknown action.')
@@ -79,7 +80,7 @@ def view(state, today, cutoff):
             reason = 'overdue' if task['due'] < today.isoformat() else 'outside_week' if task['due'] > days[-1].isoformat() else 'deadline_capacity'
             missing.append(dict(id=task['id'], minutes=left, reason=reason))
     same, removed, added = preview_parts(state)
-    return dict(today=today.isoformat(), cutoff=cutoff, days=[dict(date=d.isoformat(), holiday=holiday_name(d), weekday=d.weekday()) for d in days],
+    return dict(overview=overview(state,today,cutoff),today=today.isoformat(), cutoff=cutoff, days=[dict(date=d.isoformat(), holiday=holiday_name(d), weekday=d.weekday()) for d in days],
                 holidays_supported=today.year in YEARS,
                 occurrences=occurrences(state, days[0], days[-1]),
                 available=sorted(available_cells(state, today, cutoff)),

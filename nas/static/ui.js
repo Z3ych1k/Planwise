@@ -1,6 +1,141 @@
 'use strict';
 // The same static client runs in a browser, the NAS APK and a read-only snapshot.
-const TEXT={
+const TEXT={remainingLabel:['剩餘','剩余'],
+
+  "planned": [
+    "今日已安排",
+    "今日已安排"
+  ],
+  "freeToday": [
+    "可自由運用",
+    "可自由运用"
+  ],
+  "pendingFinish": [
+    "待確認完成",
+    "待确认完成"
+  ],
+  "weekShort": [
+    "七日內到期仍欠",
+    "七日内到期仍欠"
+  ],
+  "weekOk": [
+    "七日內到期的任務已排妥",
+    "七日内到期的任务已排妥"
+  ],
+  "weekClear": [
+    "七日內沒有到期任務",
+    "七日内没有到期任务"
+  ],
+  "lateLabel": [
+    "已逾期",
+    "已逾期"
+  ],
+  "shortTime": [
+    "期限前尚欠",
+    "期限前尚欠"
+  ],
+  "slack": [
+    "期限前可調動",
+    "期限前可调动"
+  ],
+  "mapDrag": [
+    "左右拖動調整重要程度",
+    "左右拖动调整重要程度"
+  ],
+  "allTasks": [
+    "全部任務",
+    "全部任务"
+  ],
+  "spentNow": [
+    "今次投入",
+    "本次投入"
+  ],
+  "weekSpent": [
+    "本週投入",
+    "本周投入"
+  ],
+  "recent": [
+    "上次",
+    "上次"
+  ],
+  "never": [
+    "尚未投入",
+    "尚未投入"
+  ],
+  "moreOptions": [
+    "更多設定",
+    "更多设置"
+  ],
+  "customTime": [
+    "自訂工時",
+    "自定义工时"
+  ],
+  "loggedTime": [
+    "已投入",
+    "已投入"
+  ],
+  "hoursUnit": [
+    "小時",
+    "小时"
+  ],
+  "todayLabel": [
+    "今日",
+    "今日"
+  ],
+  "targetLabel": [
+    "目標 ·",
+    "目标 ·"
+  ],
+  "dueLabel": [
+    " 截止",
+    " 截止"
+  ],
+  "moreInfo": [
+    "使用說明",
+    "使用说明"
+  ],
+  "checkImportance": [
+    "請檢查重要程度。",
+    "请检查重要程度。"
+  ],
+  "shortfall": [
+    "尚欠 ",
+    "尚欠 "
+  ],
+  "timeError": [
+    "請檢查時段",
+    "请检查时段"
+  ],
+  "restoreTime": [
+    "請填寫剩餘工時。",
+    "请填写剩余工时。"
+  ],
+  "noFuture": [
+    "不能記錄未來日期。",
+    "不能记录未来日期。"
+  ],
+  "changedLog": [
+    "紀錄已更新。",
+    "记录已更新。"
+  ],
+  "riskHelp": [
+    "七日內餘量不足或只剩一小時時，圓點會上移。紅圈代表已逾期。",
+    "七日内余量不足或只剩一小时时，圆点会上移。红圈代表已逾期。"
+  ],
+  "manualHelp": [
+    "標記完成不會新增投入時間。",
+    "标记完成不会新增投入时间。"
+  ],
+  "estimateLabel": [
+    "預計工時（小時）",
+    "预计工时（小时）"
+  ],
+  "startHint": [
+    "請選擇較短的時段。",
+    "请选择较短的时段。"
+  ]
+,
+
   confirmTrash:['確定刪除此任務？', '确定删除此任务？'],
   twoHours:['2 小時', '2 小时'],
   oneHour:['1 小時', '1 小时'],
@@ -68,7 +203,7 @@ const TEXT={
   snapshotLabel:['唯讀快照','只读快照'],close:['關閉','关闭'],updated:['行程已更新','行程已更新'],unsupportedHolidays:['此年份尚未內置完整香港公眾假日。','此年份尚未内置完整香港公众假日。'],
   windows:['舊版自訂可用時段','旧版自定义可用时段'],windowsNote:['匯入資料使用了自訂空檔。可改回全日扣除事項，或繼續沿用。','导入数据使用了自定义空档。可改回全日扣除事项，或继续沿用。'],allDay:['改為全日扣除事項','改为全日扣除事项']
 };
-const EN={confirmTrash:'Delete this task?',twoHours:'2 h',oneHour:'1 h',half:'30 min',joinParts:'Join adjacent blocks',tail:'Split off the end',leftHours:'Hours remaining',actualDate:'Work date',undoLog:'Remove entry',logged:'Time history',restore:'Reopen task',ask:'Estimate reached. Is the task done?',more:'Add hours',spent:'Time logged',doneHint:'Mark done frees the remaining schedule without logging extra time.',markDone:'Mark done',recordTime:'Log time',destination:'Move to',joinHint:'Other parts stay in place. Adjacent blocks of this task merge automatically.',part:'Select the part to move',segment:'Split / move time',map:'Task map',schedule:'Schedule',settings:'Life & settings',room:'A little room for your future self.',intro:'Protect your life first. Make time for your deadlines.',online:'Connected to NAS',offline:'Offline · read only',refresh:'Refresh',readOnly:'Showing the last cached plan. Changes are disabled offline. Reconnect to load the latest data first.',conflict:'Another device updated this plan. Keep a copy of your input, then refresh and review it. This change has not been saved.',uncertain:'Connection lost. This save has not been confirmed. Reconnect and check the latest plan before recording the same effort again.',signin:'Sign in',signout:'Sign out',username:'Username',password:'Password',loginNote:'Use an account created by your NAS administrator. The same account uses the same plan on every device.',privateNote:'Each account has its own plan. This device caches the latest schedule; signing out clears it.',addTask:'Add task',pending:'Pending tasks',goals:'Long-term goals',done:'Completed',urgentImportant:'Urgent · important',laterImportant:'Important · not urgent',urgentOther:'Urgent · less important',laterOther:'When there is time',urgent:'More urgent ↑',important:'More important →',zoomIn:'Zoom in',zoomOut:'Zoom out',mapNote:'Select a dot to view or record effort. Goal dots fill as your invested time increases.',empty:'Leave a little room. Start with one task.',title:'Title',course:'Category / course',type:'Type',deadline:'Task with a deadline',goal:'Long-term goal',due:'Due date',startDate:'Earliest start (optional)',hours:'Remaining hours',target:'Reference hours for dot fill',isImportant:'This matters to me',save:'Save',cancel:'Cancel',edit:'Edit',remove:'Delete task',confirmDelete:'Delete this item?',effort:'What did you work on?',actualStart:'Actual start time',actual:'Hours invested',finished:'The whole task is completed',record:'Record effort',effortNote:'Finishing early frees the remaining time. Earlier moves are suggestions; your current plan stays usable.',invested:'Time invested',goalNote:'A full dot means the reference hours have been reached. It does not mark the goal as completed.',week:'7 days',day:'Day',today:'Today',previous:'Previous day',next:'Next day',calendarNote:'30-minute slots. Drag a task to move it; on mobile, press and hold first. Fixed events are locked.',fixed:'Fixed event',personal:'Personal time',proposal:'Earlier-move suggestion',work:'Recorded effort',proposalNote:'Your current plan remains active. Expand to preview the old and suggested positions in translucent colors.',showSuggestion:'View suggestion',accept:'Accept moves',keep:'Keep current plan',missing:'Unscheduled',overdue:'Overdue',outside_week:'Not fully scheduled this week',deadline_capacity:'Insufficient time before deadline',move:'Adjust this time block',date:'Date',begin:'Start time',end:'End time',moveSave:'Move this task block',addEvent:'Add event',repeat:'Repeat',none:'Does not repeat',daily:'Every day',weekly:'Every week',monthly:'Monthly on this date',workdays:'Every workday',holidays:'Every day off',until:'Repeat until (optional)',weekdays:'Weekly repeat days',eventNote:'An end time before the start crosses midnight. Months without this date are skipped. Fixed events cannot be dragged.',editSeries:'Edit entire series',deleteSeries:'Delete entire series',deleteOnce:'Delete this occurrence only',saveSeries:'Save event series',life:'Make room for your life first',lifeNote:'Set your own classes, shifts and personal time. There are no assumed office hours.',prefs:'Language & planning',language:'Language',workdayNote:'Workdays control workday/day-off repeats and exclude Hong Kong general holidays. Holidays for 2026–2027 are included.',borrow:'Let deadlines within 3 days use personal time',data:'Import, export & offline',export:'Export backup JSON',import:'Import backup',importConfirm:'Replace my entire plan with this backup (the server keeps a pre-import backup)',snapshot:'Download read-only offline snapshot',snapshotNote:'LAN HTTP: an open page works offline. To reopen offline later, download a snapshot or use the NAS APK. Snapshots contain your personal schedule.',security:'Account & security',currentPassword:'Current password',newPassword:'New password (12+ characters)',changePassword:'Change password & sign out all devices',admin:'Create a teammate account',createUser:'Create account',adminNote:'Creates a separate empty plan. The administrator interface does not expose other users’ schedules.',server:'NAS server',changeServer:'Change NAS address',saved:'Saved to NAS',created:'Account created',passwordChanged:'Password changed. Please sign in again.',fileRequired:'Select a backup file first.',fileTooLarge:'Backup must be under 8 MB.',offlineLogin:'Cannot connect to NAS. A previously cached account can be viewed read-only. First sign-in needs a connection.',snapshotLabel:'Read-only snapshot',close:'Close',updated:'Plan updated',unsupportedHolidays:'Full Hong Kong holidays are not included for this year.',windows:'Legacy custom availability',windowsNote:'The imported plan uses custom availability windows. Keep them, or switch to full-day availability minus events.',allDay:'Use full day minus events'};
+const EN={remainingLabel:'Remaining',"planned": "Scheduled today", "freeToday": "Free today", "pendingFinish": "Awaiting decision", "weekShort": "Unscheduled in next 7 days", "weekOk": "All tasks due in 7 days have time reserved", "weekClear": "Nothing due in the next 7 days", "lateLabel": "Overdue", "shortTime": "Unscheduled before deadline", "slack": "Spare time before deadline", "mapDrag": "Drag left or right to set importance", "allTasks": "All tasks", "spentNow": "Log a session", "weekSpent": "This week", "recent": "Last", "never": "No entries", "moreOptions": "More options", "customTime": "Custom duration", "loggedTime": "Logged", "hoursUnit": "h", "todayLabel": "Today", "targetLabel": "Target ·", "dueLabel": " due", "moreInfo": "Tips", "checkImportance": "Check importance.", "shortfall": "Short by ", "timeError": "Check time and duration", "restoreTime": "Enter remaining hours.", "noFuture": "Cannot log a future date.", "changedLog": "Entry changed. Refresh and try again.", "riskHelp": "Dots rise when an upcoming deadline has at most one hour of slack. Red rings indicate overdue tasks.", "manualHelp": "Marking done adds no hours.", "estimateLabel": "Estimated hours", "startHint": "Choose a shorter duration.",confirmTrash:'Delete this task?',twoHours:'2 h',oneHour:'1 h',half:'30 min',joinParts:'Join adjacent blocks',tail:'Split off the end',leftHours:'Hours remaining',actualDate:'Work date',undoLog:'Remove entry',logged:'Time history',restore:'Reopen task',ask:'Estimate reached. Is the task done?',more:'Add hours',spent:'Time logged',doneHint:'Mark done frees the remaining schedule without logging extra time.',markDone:'Mark done',recordTime:'Log time',destination:'Move to',joinHint:'Other parts stay in place. Adjacent blocks of this task merge automatically.',part:'Select the part to move',segment:'Split / move time',map:'Task map',schedule:'Schedule',settings:'Life & settings',room:'A little room for your future self.',intro:'Protect your life first. Make time for your deadlines.',online:'Connected to NAS',offline:'Offline · read only',refresh:'Refresh',readOnly:'Showing the last cached plan. Changes are disabled offline. Reconnect to load the latest data first.',conflict:'Another device updated this plan. Keep a copy of your input, then refresh and review it. This change has not been saved.',uncertain:'Connection lost. This save has not been confirmed. Reconnect and check the latest plan before recording the same effort again.',signin:'Sign in',signout:'Sign out',username:'Username',password:'Password',loginNote:'Use an account created by your NAS administrator. The same account uses the same plan on every device.',privateNote:'Each account has its own plan. This device caches the latest schedule; signing out clears it.',addTask:'Add task',pending:'Pending tasks',goals:'Long-term goals',done:'Completed',urgentImportant:'Urgent · important',laterImportant:'Important · not urgent',urgentOther:'Urgent · less important',laterOther:'When there is time',urgent:'More urgent ↑',important:'More important →',zoomIn:'Zoom in',zoomOut:'Zoom out',mapNote:'Select a dot to view or record effort. Goal dots fill as your invested time increases.',empty:'Leave a little room. Start with one task.',title:'Title',course:'Category / course',type:'Type',deadline:'Task with a deadline',goal:'Long-term goal',due:'Due date',startDate:'Earliest start (optional)',hours:'Remaining hours',target:'Reference hours for dot fill',isImportant:'This matters to me',save:'Save',cancel:'Cancel',edit:'Edit',remove:'Delete task',confirmDelete:'Delete this item?',effort:'What did you work on?',actualStart:'Actual start time',actual:'Hours invested',finished:'The whole task is completed',record:'Record effort',effortNote:'Finishing early frees the remaining time. Earlier moves are suggestions; your current plan stays usable.',invested:'Time invested',goalNote:'A full dot means the reference hours have been reached. It does not mark the goal as completed.',week:'7 days',day:'Day',today:'Today',previous:'Previous day',next:'Next day',calendarNote:'30-minute slots. Drag a task to move it; on mobile, press and hold first. Fixed events are locked.',fixed:'Fixed event',personal:'Personal time',proposal:'Earlier-move suggestion',work:'Recorded effort',proposalNote:'Your current plan remains active. Expand to preview the old and suggested positions in translucent colors.',showSuggestion:'View suggestion',accept:'Accept moves',keep:'Keep current plan',missing:'Unscheduled',overdue:'Overdue',outside_week:'Not fully scheduled this week',deadline_capacity:'Insufficient time before deadline',move:'Adjust this time block',date:'Date',begin:'Start time',end:'End time',moveSave:'Move this task block',addEvent:'Add event',repeat:'Repeat',none:'Does not repeat',daily:'Every day',weekly:'Every week',monthly:'Monthly on this date',workdays:'Every workday',holidays:'Every day off',until:'Repeat until (optional)',weekdays:'Weekly repeat days',eventNote:'An end time before the start crosses midnight. Months without this date are skipped. Fixed events cannot be dragged.',editSeries:'Edit entire series',deleteSeries:'Delete entire series',deleteOnce:'Delete this occurrence only',saveSeries:'Save event series',life:'Make room for your life first',lifeNote:'Set your own classes, shifts and personal time. There are no assumed office hours.',prefs:'Language & planning',language:'Language',workdayNote:'Workdays control workday/day-off repeats and exclude Hong Kong general holidays. Holidays for 2026–2027 are included.',borrow:'Let deadlines within 3 days use personal time',data:'Import, export & offline',export:'Export backup JSON',import:'Import backup',importConfirm:'Replace my entire plan with this backup (the server keeps a pre-import backup)',snapshot:'Download read-only offline snapshot',snapshotNote:'LAN HTTP: an open page works offline. To reopen offline later, download a snapshot or use the NAS APK. Snapshots contain your personal schedule.',security:'Account & security',currentPassword:'Current password',newPassword:'New password (12+ characters)',changePassword:'Change password & sign out all devices',admin:'Create a teammate account',createUser:'Create account',adminNote:'Creates a separate empty plan. The administrator interface does not expose other users’ schedules.',server:'NAS server',changeServer:'Change NAS address',saved:'Saved to NAS',created:'Account created',passwordChanged:'Password changed. Please sign in again.',fileRequired:'Select a backup file first.',fileTooLarge:'Backup must be under 8 MB.',offlineLogin:'Cannot connect to NAS. A previously cached account can be viewed read-only. First sign-in needs a connection.',snapshotLabel:'Read-only snapshot',close:'Close',updated:'Plan updated',unsupportedHolidays:'Full Hong Kong holidays are not included for this year.',windows:'Legacy custom availability',windowsNote:'The imported plan uses custom availability windows. Keep them, or switch to full-day availability minus events.',allDay:'Use full day minus events'};
 Object.assign(TEXT,{
   register:['創建帳號','创建账号'],registerLink:['以邀請碼建立帳號','用邀请码创建账号'],backToLogin:['已有帳號？返回登入','已有账号？返回登录'],
   loginNote:['登入即可在所有裝置使用同一張表；新使用者可憑邀請碼建立帳號。','登录即可在所有设备使用同一张表；新用户可凭邀请码创建账号。'],
@@ -258,23 +393,56 @@ function render(){
   bind();lockWrites();
   if(tab==='schedule')requestAnimationFrame(()=>{const el=$('.calendar-wrap');if(el)el.scrollTop=Math.max(0,(snap.view.cutoff/60-1)*56);});
 }
+const duration=m=>m===30?t('half'):m/60+' '+t('hoursUnit');
+function budget(){
+  const info=snap.view.overview;
+  if(!info)return '';
+  const alerts=[];
+  if(info.overdue)alerts.push(t('lateLabel')+' · '+info.overdue);
+  if(info.waiting)alerts.push(t('pendingFinish')+' · '+info.waiting);
+  if(info.short)alerts.push(t('weekShort')+' '+duration(info.short));
+  return `<div class="budget"><div>${t('planned')}<b>${duration(info.planned)}</b></div><div>${t('freeToday')}<b>${duration(info.free)}</b></div><small class="${alerts.length?'risk':''}">${alerts.join(' · ')||t(info.due_count?'weekOk':'weekClear')}</small></div>`;
+}
+function bindPoint(el){
+  el.onpointerdown=e=>{
+    if(offline||busy||!e.isPrimary||e.button!==0||!snap.view.overview)return;
+    const rect=el.parentElement.getBoundingClientRect(),left=parseFloat(el.style.left),version=snap.version;
+    let x=left,active=false;
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove=ev=>{
+      const dx=ev.clientX-e.clientX;
+      if(!active&&Math.abs(dx)<9)return;
+      active=true;
+      x=Math.max(7,Math.min(93,left+100*dx/rect.width));
+      el.style.left=x+'%';
+    };
+    el.onpointerup=el.onpointercancel=ev=>{
+      el.onpointerup=el.onpointercancel=el.onpointermove=null;
+      el.style.left=left+'%';
+      if(!active)return;
+      el.dataset.moved='1';setTimeout(()=>delete el.dataset.moved,350);
+      if(ev.type!=='pointercancel')change('importance',{id:el.dataset.task,position:Math.round(x)},version);
+    };
+  };
+}
 function mapPage(){
   const tasks=snap.state.tasks.filter(task=>!task.completed),goals=tasks.filter(task=>task.kind==='goal');
   const groups=[0,1,2,3].map(rank=>tasks.filter(task=>snap.view.ranks[task.id]===rank).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.id.localeCompare(b.id)));
   let dots='';
   groups.forEach((items,rank)=>items.forEach((task,i)=>{
-    const cols=Math.ceil(Math.sqrt(items.length)),rows=Math.ceil(items.length/cols),right=rank<2,top=rank===0||rank===2;
-    const x=(right?57:8)+(i%cols+.5)/cols*35,y=(top?17:63)+(Math.floor(i/cols)+.5)/rows*25;
+    const pt=snap.view.overview?.points[task.id];
+    const cols=Math.ceil(Math.sqrt(items.length)),rows=Math.ceil(items.length/cols),right=rank<2,top=pt?.urgent??(rank===0||rank===2);
+    const x=pt?pt.x/10:(right?57:8)+(i%cols+.5)/cols*35,y=pt?pt.y/5.7:(top?17:63)+(Math.floor(i/cols)+.5)/rows*25;
     const fill=task.kind==='goal'?(snap.view.progress[task.id]?.[2]||0)*100:100;
-    dots+=`<button class="map-task ${top?'urgent':''}" style="left:${x}%;top:${y}%" data-task="${esc(task.id)}" title="${esc(task.title)}" aria-label="${esc(task.title)}"><i class="dot" style="--fill:${fill}%"></i><span class="map-name">${esc(task.title)}</span></button>`;
+    dots+=`<button class="map-task ${pt?.days<0?'overdue':''} ${top?'urgent':''}" style="left:${x}%;top:${y}%" data-task="${esc(task.id)}" title="${esc(task.title)}" aria-label="${esc(task.title)}"><i class="dot" style="--fill:${fill}%"></i><span class="map-name">${esc(task.title)}</span></button>`;
   }));
-  return `<div class="heading"><div><div class="eyebrow">A LITTLE ROOM TO BREATHE</div><h1>${esc(t('room'))}</h1><p class="subtitle">${esc(t('intro'))}</p></div><button class="primary" data-cmd="add-task" data-write>＋ ${esc(t('addTask'))}</button></div><div class="stats"><div><strong>${tasks.length-goals.length}</strong>${esc(t('pending'))}</div><div><strong>${goals.length}</strong>${esc(t('goals'))}</div><div><strong>${snap.state.tasks.filter(task=>task.completed).length}</strong>${esc(t('done'))}</div></div><div class="paper map-scroll"><div class="map ${tasks.length>18?'dense':''}" style="width:${zoom*100}%;height:${Math.round((innerWidth<700?400:560)*zoom)}px"><div class="wash ul"></div><div class="wash ur"></div><div class="wash ll"></div><div class="wash lr"></div><div class="axis-x"></div><div class="axis-y"></div><span class="axis-label y">${esc(t('urgent'))}</span><span class="axis-label x">${esc(t('important'))}</span>${['urgentImportant','laterImportant','urgentOther','laterOther'].map((key,i)=>`<span class="quadrant-label q${i}">${esc(t(key))}</span>`).join('')}${dots}</div></div><div class="toolbar" style="margin-top:12px"><button data-cmd="zoom-out" aria-label="${esc(t('zoomOut'))}">−</button><small>${Math.round(zoom*100)}%</small><button data-cmd="zoom-in" aria-label="${esc(t('zoomIn'))}">＋</button><span class="foot" style="margin:0">${esc(t('mapNote'))}</span></div>${!tasks.length?`<p class="empty">${esc(t('empty'))}</p>`:''}<details class="list"><summary>${esc(t('done'))} · ${snap.state.tasks.filter(task=>task.completed).length}</summary>${snap.state.tasks.filter(task=>task.completed).map(task=>`<button class="row" data-task="${esc(task.id)}">${esc(task.title)}<small>${esc(task.completed_on)}</small></button>`).join('')}</details>`;
+  return `<div class="heading"><div><div class="eyebrow">A LITTLE ROOM TO BREATHE</div><h1>${esc(t('room'))}</h1><p class="subtitle">${esc(t('intro'))}</p></div><button class="primary" data-cmd="add-task" data-write>＋ ${esc(t('addTask'))}</button></div><div class="stats"><div><strong>${tasks.length-goals.length}</strong>${esc(t('pending'))}</div><div><strong>${goals.length}</strong>${esc(t('goals'))}</div><div><strong>${snap.state.tasks.filter(task=>task.completed).length}</strong>${esc(t('done'))}</div></div><div class="paper map-scroll"><div class="map ${tasks.length>18?'dense':''}" style="width:${zoom*100}%;height:${Math.round((innerWidth<700?400:560)*zoom)}px"><div class="wash ul"></div><div class="wash ur"></div><div class="wash ll"></div><div class="wash lr"></div><div class="axis-x"></div><div class="axis-y"></div><span class="axis-label y">${esc(t('urgent'))}</span><span class="axis-label x">${esc(t('important'))}</span>${['urgentImportant','laterImportant','urgentOther','laterOther'].map((key,i)=>`<span class="quadrant-label q${i}">${esc(t(key))}</span>`).join('')}${dots}</div></div><div class="toolbar" style="margin-top:12px"><button data-cmd="zoom-out" aria-label="${esc(t('zoomOut'))}">−</button><small>${Math.round(zoom*100)}%</small><button data-cmd="zoom-in" aria-label="${esc(t('zoomIn'))}">＋</button><span class="foot" style="margin:0">${esc(t('mapDrag'))}</span></div><details class="help"><summary>ⓘ ${t('moreInfo')}</summary>${t('riskHelp')} ${t('goalNote')}</details><details class="map-list"><summary>${t('allTasks')} · ${tasks.length}</summary>${tasks.map(task=>`<button class="task-row" data-task="${esc(task.id)}"><span>${esc(task.title)}</span><b>${esc(task.due||duration(snap.view.progress[task.id]?.[0]||0))} ›</b></button>`).join('')}</details>${!tasks.length?`<p class="empty">${esc(t('empty'))}</p>`:''}<details class="list"><summary>${esc(t('done'))} · ${snap.state.tasks.filter(task=>task.completed).length}</summary>${snap.state.tasks.filter(task=>task.completed).map(task=>`<button class="row" data-task="${esc(task.id)}">${esc(task.title)}<small>${esc(task.completed_on)}</small></button>`).join('')}</details>`;
 }
 function blockHtml(block,kind='task',ghost=false){
   const task=snap.state.tasks.find(t=>t.id===block.task_id),urgent=task&&[0,2].includes(snap.view.ranks[task.id]);
   const title=task?.title||block.title||t('work');
   const payload=esc(JSON.stringify({...block,_kind:kind}));
-  return `<button class="block ${kind==='task'?(urgent?'urgent':''):kind} ${ghost?'ghost '+ghost:''}" style="top:${block.start/1440*100}%;height:${(block.end-block.start)/1440*100}%" data-block="${payload}" ${ghost==='destination'?'tabindex="-1" aria-hidden="true"':''} title="${esc(title)} ${time(block.start)}–${time(block.end)}"><strong>${kind==='fixed'?'⌑ ':''}${esc(title)}</strong><small>${time(block.start)}–${time(block.end)}</small></button>`;
+  return `<button class="block ${block.end-block.start===30?"short-slot":""} ${kind==='task'?(urgent?'urgent':''):kind} ${ghost?'ghost '+ghost:''}" style="top:${block.start/1440*100}%;height:${(block.end-block.start)/1440*100}%" data-block="${payload}" ${ghost==='destination'?'tabindex="-1" aria-hidden="true"':''} title="${esc(title)} ${time(block.start)}–${time(block.end)}"><strong>${kind==='fixed'?'⌑ ':''}${esc(title)}</strong><small>${time(block.start)}–${time(block.end)}</small></button>`;
 }
 function schedulePage(){
   const days=span==='week'?snap.view.days:[snap.view.days[dayIndex]];
@@ -282,7 +450,7 @@ function schedulePage(){
   const preview=snap.view.preview;
   const blocks=snap.state.calendar;
   const isRemoved=block=>proposal&&showProposal&&preview.removed.some(old=>old.task_id===block.task_id&&old.date===block.date&&old.start<block.end&&old.end>block.start);
-  return `<div class="heading"><div><div class="eyebrow">ONE HALF-HOUR AT A TIME</div><h1>${esc(t('schedule'))}</h1><p class="subtitle">${esc(t('calendarNote'))}</p></div><button class="primary" data-cmd="add-task" data-write>＋ ${esc(t('addTask'))}</button></div><div class="toolbar" style="margin-bottom:15px"><button data-cmd="prev-day" ${dayIndex===0?'disabled':''} aria-label="${esc(t('previous'))}">←</button><button data-cmd="today">${esc(t('today'))}</button><button data-cmd="next-day" ${dayIndex===6?'disabled':''} aria-label="${esc(t('next'))}">→</button><strong>${esc(days[0].date)}${span==='week'?` — ${days.at(-1).date.slice(5)}`:''}</strong><button data-cmd="span-day" ${span==='day'?'class="primary"':''}>${esc(t('day'))}</button><button data-cmd="span-week" ${span==='week'?'class="primary"':''}>${esc(t('week'))}</button></div>${proposal?`<div class="banner"><strong>${esc(t('proposal'))}</strong><p>${esc(t('proposalNote'))}</p><button data-cmd="show-proposal">${esc(t('showSuggestion'))} ${showProposal?'−':'＋'}</button>${showProposal?`<button data-cmd="accept" data-write>${esc(t('accept'))}</button><button data-cmd="keep" data-write>${esc(t('keep'))}</button>`:''}</div>`:''}<div class="calendar-wrap ${span==='week'?'week-view':''}"><div class="cal-head"><div class="cal-corner">GMT+8</div>${days.map(day=>`<button class="day-head ${day.date===snap.view.today?'today':''} ${day.holiday?'holiday':''}" data-view-day="${snap.view.days.indexOf(day)}">${esc(weekday(day.weekday))}<b>${Number(day.date.slice(-2))}</b><small>${esc(day.holiday?language==='en'?'HK holiday':day.holiday:'')}</small></button>`).join('')}</div><div class="cal-body"><div class="times">${Array.from({length:24},(_,hour)=>`<span class="time" style="top:${hour/24*100}%">${time(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="day-col" data-date="${day.date}">${snap.view.available.filter(([date])=>date===day.date).map(([,minute])=>`<div class="free-cell" style="top:${minute/1440*100}%"></div>`).join('')}${snap.view.occurrences.filter(b=>b.date===day.date).map(b=>blockHtml(b,b.category==='private'?'private':'fixed')).join('')}${snap.state.work_log.filter(b=>b.date===day.date&&Number.isInteger(b.start)).map(b=>blockHtml(b,'work')).join('')}${blocks.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task',isRemoved(b)?"origin":false)).join('')}${proposal&&showProposal?preview.added.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task','destination')).join(''):''}${day.date===snap.view.today?`<div class="now-line" style="top:${snap.view.cutoff/1440*100}%"></div>`:''}</div>`).join('')}</div></div><div class="legend">${['deadline','fixed','personal','work','proposal'].map((key,i)=>`<span><i class="${['','fixed','private','','ghost'][i]}"></i>${esc(t(key))}</span>`).join('')}</div>${snap.view.missing.length?`<details class="list"><summary>${esc(t('missing'))} · ${snap.view.missing.length}</summary>${snap.view.missing.map(row=>`<div class="row"><button data-task="${esc(row.id)}">${esc(snap.state.tasks.find(task=>task.id===row.id)?.title)}</button><small>${esc(t(row.reason))} · ${row.minutes/60} h</small></div>`).join('')}</details>`:''}`;
+  return `<div class="heading"><div><div class="eyebrow">ONE HALF-HOUR AT A TIME</div><h1>${esc(t('schedule'))}</h1><p class="subtitle">${esc(t('calendarNote'))}</p></div><button class="primary" data-cmd="add-task" data-write>＋ ${esc(t('addTask'))}</button></div>${budget()}<div class="toolbar" style="margin-bottom:15px"><button data-cmd="prev-day" ${dayIndex===0?'disabled':''} aria-label="${esc(t('previous'))}">←</button><button data-cmd="today">${esc(t('today'))}</button><button data-cmd="next-day" ${dayIndex===6?'disabled':''} aria-label="${esc(t('next'))}">→</button><strong>${esc(days[0].date)}${span==='week'?` — ${days.at(-1).date.slice(5)}`:''}</strong><button data-cmd="span-day" ${span==='day'?'class="primary"':''}>${esc(t('day'))}</button><button data-cmd="span-week" ${span==='week'?'class="primary"':''}>${esc(t('week'))}</button></div>${proposal?`<div class="banner"><strong>${esc(t('proposal'))}</strong><p>${esc(t('proposalNote'))}</p><button data-cmd="show-proposal">${esc(t('showSuggestion'))} ${showProposal?'−':'＋'}</button>${showProposal?`<button data-cmd="accept" data-write>${esc(t('accept'))}</button><button data-cmd="keep" data-write>${esc(t('keep'))}</button>`:''}</div>`:''}<div class="calendar-wrap ${span==='week'?'week-view':''}"><div class="cal-head"><div class="cal-corner">GMT+8</div>${days.map(day=>`<button class="day-head ${day.date===snap.view.today?'today':''} ${day.holiday?'holiday':''}" data-view-day="${snap.view.days.indexOf(day)}">${esc(weekday(day.weekday))}<b>${Number(day.date.slice(-2))}</b><small>${esc(day.holiday?language==='en'?'HK holiday':day.holiday:'')}</small></button>`).join('')}</div><div class="cal-body"><div class="times">${Array.from({length:24},(_,hour)=>`<span class="time" style="top:${hour/24*100}%">${time(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="day-col" data-date="${day.date}">${snap.view.available.filter(([date])=>date===day.date).map(([,minute])=>`<div class="free-cell" style="top:${minute/1440*100}%"></div>`).join('')}${snap.view.occurrences.filter(b=>b.date===day.date).map(b=>blockHtml(b,b.category==='private'?'private':'fixed')).join('')}${snap.state.work_log.filter(b=>b.date===day.date&&Number.isInteger(b.start)).map(b=>blockHtml(b,'work')).join('')}${blocks.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task',isRemoved(b)?"origin":false)).join('')}${proposal&&showProposal?preview.added.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task','destination')).join(''):''}${day.date===snap.view.today?`<div class="now-line" style="top:${snap.view.cutoff/1440*100}%"></div>`:''}</div>`).join('')}</div></div><div class="legend">${['deadline','fixed','personal','work','proposal'].map((key,i)=>`<span><i class="${['','fixed','private','','ghost'][i]}"></i>${esc(t(key))}</span>`).join('')}</div>${snap.view.missing.length?`<details class="list"><summary>${esc(t('missing'))} · ${snap.view.missing.length}</summary>${snap.view.missing.map(row=>`<div class="row"><button data-task="${esc(row.id)}">${esc(snap.state.tasks.find(task=>task.id===row.id)?.title)}</button><small>${esc(t(row.reason))} · ${row.minutes/60} h</small></div>`).join('')}</details>`:''}`;
 }
 function checks(name,selected){return `<div class="weekchecks">${Array.from({length:7},(_,i)=>`<label class="check"><input type="checkbox" name="${name}" value="${i}" ${selected.includes(i)?'checked':''}>${weekday(i)}</label>`).join('')}</div>`;}
 function settingsPage(){
@@ -303,7 +471,7 @@ function fieldsFrom(form){const result={};for(const [key,value] of new FormData(
 function editTask(task,anchor){
   task=task||{id:'',title:'',course:'',kind:'deadline',due:snap.view.today,start:'',minutes:60,important:true,target_minutes:600};
   const version=snap.version;
-  openBubble(`<div class="eyebrow">A LITTLE THING ON YOUR MIND</div><h2>${esc(t(task.id?'edit':'addTask'))}</h2><form id="task-form"><input type="hidden" name="id" value="${esc(task.id)}">${input('title','title',task.title,'text','required maxlength="100"')}${input('course','course',task.course,'text','maxlength="60"')}<label>${esc(t('type'))}</label><select name="kind"><option value="deadline" ${task.kind==='deadline'?'selected':''}>${esc(t('deadline'))}</option><option value="goal" ${task.kind==='goal'?'selected':''}>${esc(t('goal'))}</option></select><div id="deadline-fields">${input('due','due',task.due||snap.view.today,'date')}${input('hours','hours',task.minutes/60||1,'number','min="0.5" max="1000" step="0.5"')}</div><div id="goal-fields">${input('target_hours','target',task.target_minutes/60||10,'number','min="0.5" max="1000" step="0.5"')}</div>${input('start','startDate',task.start,'date')}<label class="check"><input type="checkbox" name="important" value="yes" ${task.important?'checked':''}>${esc(t('isImportant'))}</label><button class="primary" data-write>${esc(t('save'))}</button></form>${task.id?`<div class="form-actions"><button class="danger" id="delete-task" data-write>${esc(t('remove'))}</button></div>`:''}`,anchor);
+  openBubble(`<div class="eyebrow">A LITTLE THING ON YOUR MIND</div><h2>${esc(t(task.id?'edit':'addTask'))}</h2><form id="task-form"><input type="hidden" name="id" value="${esc(task.id)}">${input('title','title',task.title,'text','required maxlength="100"')}<label>${esc(t('type'))}</label><select name="kind"><option value="deadline" ${task.kind==='deadline'?'selected':''}>${esc(t('deadline'))}</option><option value="goal" ${task.kind==='goal'?'selected':''}>${esc(t('goal'))}</option></select><div id="deadline-fields">${input('due','due',task.due||snap.view.today,'date')}${input('hours',task.id?'hours':'estimateLabel',task.minutes/60||1,'number','min="0.5" max="1000" step="0.5"')}</div><div id="goal-fields">${input('target_hours','target',task.target_minutes/60||10,'number','min="0.5" max="1000" step="0.5"')}</div><details class="advanced"><summary>${t('moreOptions')}</summary>${input('course','course',task.course,'text','maxlength="60"')}${input('start','startDate',task.start,'date')}<label class="check"><input type="checkbox" name="important" value="yes" ${task.important?'checked':''}>${esc(t('isImportant'))}</label></details><button class="primary" data-write>${esc(t('save'))}</button></form>${task.id?`<div class="form-actions"><button class="danger" id="delete-task" data-write>${esc(t('remove'))}</button></div>`:''}`,anchor);
   const form=$('#task-form');const toggle=()=>{$('#deadline-fields').hidden=form.elements.kind.value!=='deadline';$('#goal-fields').hidden=form.elements.kind.value!=='goal';};form.elements.kind.onchange=toggle;toggle();
   form.onsubmit=event=>{event.preventDefault();const data=fieldsFrom(form);data.important=data.important||'no';change('save',data,version);};
   if($('#delete-task'))$('#delete-task').onclick=()=>{if(confirm(t('confirmDelete')))change('delete',{id:task.id},version);};
@@ -314,17 +482,14 @@ function partFields({start,end}){
   if(!choices.length)return '';
   return `<strong>${esc(t('tail'))} · ${time(start)}–${time(end)}</strong><div class="hour-picks">${choices.map(([n,k])=>`<button data-cut="${n}" data-write>${esc(t(k))}</button>`).join('')}</div>`;
 }
-function logFields(day,start,hours){
-  return input('log_date','actualDate',day,'date',`max="${snap.view.today}" required`)+
-    `<label>${esc(t('actualStart'))}</label>`+times('session_start',start)+
-    input('actual','actual',hours,'number','min="0.5" max="24" step="0.5" required')+
-    `<div class="hour-picks">${durations.map(([n,k])=>`<button type="button" aria-pressed="${hours===n/60}" data-hours="${n/60}" data-write>${esc(t(k))}</button>`).join('')}</div>`;
+function presets(field,hours){
+  return `<div class="hour-picks" data-field="${field}">${durations.map(([n,k])=>`<button type="button" aria-pressed="${hours===n/60}" data-hours="${n/60}" data-write>${esc(t(k))}</button>`).join('')}<button type="button" data-custom aria-label="${t('customTime')}" data-write>＋</button></div>`;
 }
-function bindHours(){
-  document.querySelectorAll('[data-hours]').forEach(b=>b.onclick=()=>{
-    b.form.elements.actual.value=b.dataset.hours;
-    b.form.elements.actual.dispatchEvent(new Event('input',{bubbles:true}));
-  });
+function logFields(day,start,hours,auto=false){
+  return presets('actual',hours)+`<details class="log-options" data-today="${snap.view.today}" data-auto="${auto?1:0}" data-start="${start}"><summary><span data-range>${day===snap.view.today?t('todayLabel'):day} ${time(start)}–${time(start+hours*60)} · ${duration(hours*60)}</span></summary>`+
+    input('actual','actual',hours,'number','min="0.5" max="24" step="0.5" required')+
+    input('log_date','actualDate',day,'date',`max="${snap.view.today}" required`)+
+    `<label>${esc(t('actualStart'))}</label>`+times('session_start',start)+'</details>';
 }
 function logBubble(row,anchor){
   const version=snap.version;
@@ -332,20 +497,21 @@ function logBubble(row,anchor){
   openBubble(`<h2>${esc(row.title)}</h2><form id="log-edit">${logFields(row.date,row.start,row.minutes/60)}
     <button class="primary" data-write>${esc(t('save'))}</button></form>
     <button class="quiet" id="remove-log" data-write>${esc(t('undoLog'))}</button>`,anchor);
-  bindHours();
+
   $('#log-edit').onsubmit=e=>{e.preventDefault();change('edit_log',{...key,...fieldsFrom(e.target)},version);};
   $('#remove-log').onclick=()=>{if(confirm(t('undoLog')+'?'))change('remove_log',key,version);};
 }
 function taskBubble(id,anchor,block){
   const task=snap.state.tasks.find(task=>task.id===id);if(!task)return;const version=snap.version;
   const logs=snap.state.work_log.filter(r=>r.task_id===id);
-  const total=`<p>${esc(t('spent'))} · ${logs.reduce((n,r)=>n+r.minutes,0)/60} h</p>`;
-  const history=!logs.some(r=>Number.isInteger(r.start))?'':`<details><summary>${esc(t('logged'))} · ${logs.length}</summary>${logs.map((r,i)=>Number.isInteger(r.start)?`<button class="row" data-log="${i}">${r.date} · ${time(r.start)}–${time(r.end)}</button>`:'').join('')}</details>`;
+  const invested=duration(logs.reduce((n,r)=>n+r.minutes,0));
+  const total=`<p>${t('loggedTime')} · ${invested}</p>`;
+  const history=!logs.some(r=>Number.isInteger(r.start))?'':`<details class="log-history"><summary>${t('loggedTime')} · ${invested}</summary>${logs.map((r,i)=>Number.isInteger(r.start)?`<button class="row" data-log="${i}">${r.date} · ${time(r.start)}–${time(r.end)}</button>`:'').join('')}</details>`;
   function bindLogs(){document.querySelectorAll('[data-log]').forEach(b=>b.onclick=()=>logBubble(logs[b.dataset.log],b));}
   if(task.completed||task.awaiting){
     const action=task.completed?'reopen':'extend';
-    openBubble(`<h2>${esc(task.title)}</h2>${total}<p>${esc(t(task.completed?'done':'ask'))}</p>
-      <form id="add-hours">${task.kind==='deadline'?input('extra','leftHours',1,'number','min="0.5" max="1000" step="0.5" required'):''}</form>
+    openBubble(`<h2>${esc(task.title)}</h2>${history?'':total}<p>${esc(t(task.completed?'done':'ask'))}</p>
+      <form id="add-hours">${task.kind==='deadline'?presets('extra',1)+input('extra','leftHours',1,'number','min="0.5" max="1000" step="0.5" required'):''}</form>
       <div class="task-actions">${task.completed?'':`<button class="primary" id="finish-now" data-write>${esc(t('markDone'))}</button>`}
       <button form="add-hours" class="primary" data-write>${esc(t(task.completed?'restore':'more'))}</button></div>${history}`,anchor);
     $('#add-hours').onsubmit=e=>{e.preventDefault();change(action,{id,...fieldsFrom(e.target)},version);};
@@ -353,14 +519,20 @@ function taskBubble(id,anchor,block){
     bindLogs();return;
   }
   const progress=snap.view.progress[id];
-  openBubble(`<div class="eyebrow">${esc(task.course||t(task.kind==='goal'?'goal':'deadline'))}</div><h2>${esc(task.title)}</h2><p class="subtitle">${task.kind==='goal'?esc(t('goal')):`${esc(t('due'))} ${esc(task.due)} · ${task.minutes/60} h`}</p>${progress?`<p class="subtitle">${esc(t('invested'))} ${progress[0]/60} / ${progress[1]/60} h · ${Math.round(progress[2]*100)}%</p><p class="subtitle">${esc(t('goalNote'))}</p>`:''}<button class="quiet" id="edit-task" data-write>${esc(t('edit'))} ↗</button><button class="task-trash" id="trash" aria-label="${esc(t('remove'))}" data-write><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>${block?`${partFields(block)}${snap.state.calendar.some(b=>b.task_id===id&&b.date===block.date&&(b.end===block.start||b.start===block.end))?`<button class="join-parts" id="join-parts" data-write>${esc(t('joinParts'))}</button>`:''}<details><summary>${esc(t('move'))} · ${time(block.start)}–${time(block.end)}</summary><form id="move-form"><p class="subtitle">${esc(t("joinHint"))}</p><strong>${esc(t("destination"))}</strong>${input('new_date','date',block.date,'date',`min="${snap.view.today}" max="${snap.view.days.at(-1).date}" required`)}<label>${esc(t('begin'))}</label>${times('new_start',block.start)}<button class="primary" data-write>${esc(t('moveSave'))}</button></form></details>`:''}<hr><h3>${esc(t('effort'))}</h3>${progress?'':total}${history}<form id="progress-form">${logFields(snap.view.today,block?.start??Math.min(1410,snap.view.cutoff),.5)}</form>
-    <p class="subtitle">${esc(t('doneHint'))}</p>
+  const pt=snap.view.overview?.points[id];
+  const risk=pt?.days<0?t('lateLabel'):pt?.missing?t('shortTime')+' '+duration(pt.missing):pt?.slack!=null&&pt.slack<=60?t('slack')+' '+duration(Math.max(0,pt.slack)):'';
+  let begin=block?.date===snap.view.today?block.start:Math.max(0,snap.view.cutoff-30);
+  if(block?.date!==snap.view.today)while(begin>0&&snap.state.work_log.some(r=>r.date===snap.view.today&&r.start<=begin&&begin<r.end))begin-=30;
+  const detail=block?`${block.date} · ${time(block.start)}–${time(block.end)} · ${duration(block.end-block.start)}`:progress?
+    `<div class="goal-meter"><progress max="${progress[1]}" value="${progress[0]}"></progress><b>${Math.round(progress[2]*100)}%</b></div>${t('targetLabel')} ${duration(progress[1])}<p>${t('weekSpent')} · ${duration(pt?.week||0)}　${t('recent')} · ${pt?.last||t('never')}</p>`:
+    `${esc(task.due)}${t('dueLabel')} · ${t('remainingLabel')} ${duration(task.minutes)} ${risk?`<p class="risk">${risk}</p>`:''}`;
+  openBubble(`<div class="task-heading"><h2>${esc(task.title)}</h2><button class="edit-link" id="edit-task" aria-label="${t('edit')}" data-write>✎</button></div><div>${detail}</div>${history||total}<button class="task-trash" id="trash" aria-label="${esc(t('remove'))}" data-write><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button><hr><h3>${t('spentNow')}</h3><form id="progress-form">${logFields(snap.view.today,begin,.5,block?.date!==snap.view.today)}</form>
     <div class="task-actions">
       <button type="submit" form="progress-form" class="primary" data-write>${esc(t('recordTime'))}</button>
       <button type="button" id="complete-task" class="primary" data-write>${esc(t('markDone'))}</button>
-    </div>`,anchor);
+    </div>${block?`<hr>${partFields(block)}${snap.state.calendar.some(b=>b.task_id===id&&b.date===block.date&&(b.end===block.start||b.start===block.end))?`<button class="join-parts" id="join-parts" data-write>${esc(t('joinParts'))}</button>`:''}<details><summary>${esc(t('move'))} · ${time(block.start)}–${time(block.end)}</summary><form id="move-form"><p class="subtitle">${esc(t("joinHint"))}</p><strong>${esc(t("destination"))}</strong>${input('new_date','date',block.date,'date',`min="${snap.view.today}" max="${snap.view.days.at(-1).date}" required`)}<label>${esc(t('begin'))}</label>${times('new_start',block.start)}<button class="primary" data-write>${esc(t('moveSave'))}</button></form></details>`:''}`,anchor);
   $('#edit-task').onclick=()=>editTask(task,anchor);
-  bindHours();bindLogs();
+  bindLogs();
   $('#complete-task').onclick=()=>change('complete',{id:task.id},version);
   $('#progress-form').onsubmit=event=>{event.preventDefault();change('progress',{...fieldsFrom(event.target),id:task.id},version);};
   if($('#trash'))$('#trash').onclick=()=>{if(confirm(t('confirmTrash')))change('delete',{id},version);};
@@ -387,7 +559,7 @@ function eventBubble(block,anchor){
 function bind(){
   document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;closeBubble();render();window.scrollTo(0,0);if(!embedded)history.replaceState(null,'',`/?tab=${tab}`);});
   document.querySelectorAll('[data-view-day]').forEach(el=>el.onclick=()=>{dayIndex=Number(el.dataset.viewDay);span='day';closeBubble();render();});
-  document.querySelectorAll('[data-task]').forEach(el=>el.onclick=()=>taskBubble(el.dataset.task,el));
+  document.querySelectorAll('[data-task]').forEach(el=>{el.onclick=()=>{if(!el.dataset.moved)taskBubble(el.dataset.task,el);};if(el.classList.contains('map-task'))bindPoint(el);});
   document.querySelectorAll('[data-event]').forEach(el=>el.onclick=()=>editEvent(snap.state.events.find(item=>item.id===el.dataset.event),el));
   document.querySelectorAll('[data-cmd]').forEach(el=>el.onclick=()=>command(el.dataset.cmd,el));
   document.querySelectorAll('[data-block]').forEach(el=>{
@@ -483,7 +655,56 @@ if(embedded){language=snap.state.language;render();}else{
   if('serviceWorker'in navigator&&window.isSecureContext&&!/PlanwiseNAS/.test(navigator.userAgent))navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
 
-document.addEventListener('input',event=>{
-  const input=event.target;
-  if(input.name==='actual'&&input.form)input.form.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===Number(input.value))));
+
+// Keep the one-line receipt in sync with both presets and manual input.
+function updateReceipt(form){
+  const picks=form.querySelector('.hour-picks[data-field]');
+  if(!picks)return;
+  const amount=form.elements[picks.dataset.field];
+  picks.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.hours===+amount.value)));
+  const receipt=form.querySelector('[data-range]');
+  if(!receipt)return;
+  const field=form.elements.session_start,day=form.elements.log_date;
+  const panel=receipt.closest('details');
+  if(panel.dataset.auto==='1' && amount.validity.valid && day.value===panel.dataset.today){
+    // When the user hasn't chosen a start, keep the same session end.
+    const m=Math.max(0,Number(panel.dataset.start)+30-Number(amount.value)*60);
+    field.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  }
+  const [hh,mm]=field.value.split(':').map(Number);
+  const end=hh*60+mm+60*Number(amount.value);
+  const lang=document.documentElement.lang||'zh-Hant';
+  const english=lang==='en';
+  const today=english?'Today':'今日';
+  const hrs=english?' h':lang==='zh-Hans'?' 小时':' 小時';
+  const clock=n=>String(n).padStart(2,'0');
+  const valid=field.value&&day.value&&end<=1440&&amount.validity.valid;
+  receipt.textContent=valid?
+    (day.value===receipt.closest('details').dataset.today?today:day.value)+' '+field.value+'–'+clock(Math.floor(end/60))+':'+clock(end%60)+' · '+amount.value+hrs:
+    (english?'Check time and duration':lang==='zh-Hans'?'请检查时段':'請檢查時段');
+  receipt.classList.toggle('risk',!valid);
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('.hour-picks[data-field] button');
+  if(!button)return;
+  const form=button.form,field=form.elements[button.parentElement.dataset.field];
+  if(button.hasAttribute('data-custom')){
+    const panel=field.closest('details');
+    if(panel)panel.open=true;
+    field.focus();field.select();return;
+  }
+  field.value=button.dataset.hours;
+  updateReceipt(form);
 });
+for(const type of ['input','change'])document.addEventListener(type,e=>{
+  if(!e.target.form)return;
+  if(e.target.name==='session_start'||e.target.name==='log_date'){
+    const panel=e.target.closest('.log-options');
+    if(panel)panel.dataset.auto='0';
+  }
+  updateReceipt(e.target.form);
+});
+document.addEventListener('invalid',e=>{
+  const panel=e.target.closest('details');
+  if(panel)panel.open=true;
+},true);

@@ -43,3 +43,49 @@ button.task-trash,.task-trash button{display:grid;place-items:center;width:42px;
 .bubble-body:has(.task-trash),.bubble:has(.task-trash){padding-top:46px}
 .bubble-body .edit-link{font-size:14px;padding:9px 0;margin:0}
 .block:not(.work):not(.fixed):not(.private){border-bottom:2px solid #fffdf7}
+/* Task sheet */
+.task-heading,.log-history summary,.task-row,.goal-meter{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.task-heading h2{margin:0;min-width:0;overflow-wrap:anywhere;letter-spacing:.02em}
+.task-heading .edit-link,.task-row,.log-history a,.advanced summary,.map-list summary,.log-history summary,.log-options summary,.quiet-details summary{min-height:42px;color:#425e51;font-size:14px;cursor:pointer}
+.task-heading .edit-link{flex:none;width:42px;padding:0;margin:0;display:grid;place-items:center;border-radius:14px;background:#edf1e8;font-size:21px}
+.task-trash{right:auto;left:10px;top:5px}
+.bubble-body:has(.task-trash),.bubble:has(.task-trash){padding-top:49px}
+.task-heading~p,.bubble-body p,.bubble .subtitle,.hint,.map-footer,.calendar-foot,.context-line,.mobile-calendar-hint{color:#516454;line-height:1.5}
+.task-heading~p{font-size:14px;margin:5px 0}
+.bubble-body hr,.bubble hr{margin:12px 0;border:0;border-top:1px solid #dae2d3}
+.bubble-body h3,.bubble h3{font-size:15px;margin:10px 0}
+.bubble-body label,.bubble label{color:#49604e;font-size:14px}
+.bubble-body input,.bubble-body select,.bubble input,.bubble select{font-size:15px;min-height:42px}
+.task-actions{margin:12px 0 4px}
+.task-actions button:only-child{grid-column:1/-1}
+.advanced,.log-history,.log-options,.map-list{padding:0;margin:6px 0}
+.advanced summary,.log-history summary,.log-options summary,.map-list summary,.quiet-details summary{display:flex;align-items:center;justify-content:space-between;list-style:none;gap:6px}
+.advanced summary:after,.log-history summary:after,.log-options summary:after,.map-list summary:after,.quiet-details summary:after{content:'›';font-size:21px}
+details[open]>summary:after{transform:rotate(90deg)}
+.log-options summary{background:#f1f3ed;border-radius:11px;padding:0 12px;font-variant-numeric:tabular-nums}
+.log-history a{display:flex;align-items:center;padding:0 10px;background:#f1f3ed;border-radius:10px}
+.hour-picks{gap:7px;margin:9px 0}
+.hour-picks button{font-size:14px;white-space:nowrap;min-width:0}
+.hour-picks button[data-custom]{flex:0 0 42px;font-size:18px}
+.goal-meter{margin:12px 0}
+.goal-meter progress{width:100%;height:11px;border-radius:10px;overflow:hidden;accent-color:#598367}
+.goal-meter progress::-webkit-progress-bar{background:#e4eadd}
+.goal-meter progress::-webkit-progress-value{background:#598367;border-radius:10px}
+.budget{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:13px 16px;margin:14px 0;background:#edf2e9;border-radius:16px;color:#43604f;font-size:13px}
+.budget b{display:block;font-size:18px;font-weight:600}
+.budget small{grid-column:1/-1;font-size:13px}
+.risk,.bubble-body p.risk,.bubble p.risk{color:#984631;font-weight:600}
+.task-row{padding:7px 0;border-top:1px solid #dce3d5;width:100%;text-align:left}
+.task-row b{font-size:12px;font-weight:500;flex:none}
+.task-row span{overflow-wrap:anywhere}
+.map-list{margin:12px 0}
+@media(max-width:700px){.eyebrow{display:none}.hint,.calendar-foot,.map-footer,.context-line,.mobile-calendar-hint{font-size:12px}.map-footer{flex-wrap:wrap}.task-actions button.primary{padding:8px 3px;font-size:14px}}
+.map .map-task{width:38px;height:38px;justify-content:center;padding:0;touch-action:pan-y;user-select:none}
+.map .map-name{position:absolute;left:85%;max-width:110px}
+.map-task.overdue .dot{outline:2px dashed #b33426;outline-offset:3px}
+.map-task .dot{width:18px;height:18px}
+.block.short-slot small{display:none}
+.block.short-slot strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bubble .close{width:42px;height:42px;top:5px;right:10px}
+.bubble .edit-link{border:0}
+@media(max-width:700px){.heading .subtitle{display:none}.map-task .map-name{display:none}.bubble summary{font-size:14px}}

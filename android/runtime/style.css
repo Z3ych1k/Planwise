@@ -22,3 +22,120 @@ button.task-trash,.task-trash button{display:grid;place-items:center;width:42px;
 .bubble-body:has(.task-trash),.bubble:has(.task-trash){padding-top:46px}
 .bubble-body .edit-link{font-size:14px;padding:9px 0;margin:0}
 .event.solid{border-bottom:2px solid #fffdf7}
+/* Task sheet */
+.task-heading,.log-history summary,.task-row,.goal-meter{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.task-heading h2{margin:0;min-width:0;overflow-wrap:anywhere;letter-spacing:.02em}
+.task-heading .edit-link,.task-row,.log-history a,.advanced summary,.map-list summary,.log-history summary,.log-options summary,.quiet-details summary{min-height:42px;color:#425e51;font-size:14px;cursor:pointer}
+.task-heading .edit-link{flex:none;width:42px;padding:0;margin:0;display:grid;place-items:center;border-radius:14px;background:#edf1e8;font-size:21px}
+.task-trash{right:auto;left:10px;top:5px}
+.bubble-body:has(.task-trash),.bubble:has(.task-trash){padding-top:49px}
+.task-heading~p,.bubble-body p,.bubble .subtitle,.hint,.map-footer,.calendar-foot,.context-line,.mobile-calendar-hint{color:#516454;line-height:1.5}
+.task-heading~p{font-size:14px;margin:5px 0}
+.bubble-body hr,.bubble hr{margin:12px 0;border:0;border-top:1px solid #dae2d3}
+.bubble-body h3,.bubble h3{font-size:15px;margin:10px 0}
+.bubble-body label,.bubble label{color:#49604e;font-size:14px}
+.bubble-body input,.bubble-body select,.bubble input,.bubble select{font-size:15px;min-height:42px}
+.task-actions{margin:12px 0 4px}
+.task-actions button:only-child{grid-column:1/-1}
+.advanced,.log-history,.log-options,.map-list{padding:0;margin:6px 0}
+.advanced summary,.log-history summary,.log-options summary,.map-list summary,.quiet-details summary{display:flex;align-items:center;justify-content:space-between;list-style:none;gap:6px}
+.advanced summary:after,.log-history summary:after,.log-options summary:after,.map-list summary:after,.quiet-details summary:after{content:'›';font-size:21px}
+details[open]>summary:after{transform:rotate(90deg)}
+.log-options summary{background:#f1f3ed;border-radius:11px;padding:0 12px;font-variant-numeric:tabular-nums}
+.log-history a{display:flex;align-items:center;padding:0 10px;background:#f1f3ed;border-radius:10px}
+.hour-picks{gap:7px;margin:9px 0}
+.hour-picks button{font-size:14px;white-space:nowrap;min-width:0}
+.hour-picks button[data-custom]{flex:0 0 42px;font-size:18px}
+.goal-meter{margin:12px 0}
+.goal-meter progress{width:100%;height:11px;border-radius:10px;overflow:hidden;accent-color:#598367}
+.goal-meter progress::-webkit-progress-bar{background:#e4eadd}
+.goal-meter progress::-webkit-progress-value{background:#598367;border-radius:10px}
+.budget{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:13px 16px;margin:14px 0;background:#edf2e9;border-radius:16px;color:#43604f;font-size:13px}
+.budget b{display:block;font-size:18px;font-weight:600}
+.budget small{grid-column:1/-1;font-size:13px}
+.risk,.bubble-body p.risk,.bubble p.risk{color:#984631;font-weight:600}
+.task-row{padding:7px 0;border-top:1px solid #dce3d5;width:100%;text-align:left}
+.task-row b{font-size:12px;font-weight:500;flex:none}
+.task-row span{overflow-wrap:anywhere}
+.map-list{margin:12px 0}
+@media(max-width:700px){.eyebrow{display:none}.hint,.calendar-foot,.map-footer,.context-line,.mobile-calendar-hint{font-size:12px}.map-footer{flex-wrap:wrap}.task-actions button.primary{padding:8px 3px;font-size:14px}}
+.bubble-close{top:5px;right:10px;width:42px;height:42px;line-height:42px;color:#526957}
+.bubble-body{padding:20px}
+.bubble-body:has(.task-trash){padding-top:49px}
+.bubble-body:has(.task-heading) .task-trash{left:10px}
+.bubble-body .primary{margin-top:10px}
+.bubble-body .task-actions .primary{margin:0}
+.map-point{touch-action:pan-y;cursor:grab;user-select:none;-webkit-touch-callout:none}
+.map-point.sliding .point-dot{stroke:#314e40;stroke-width:2.5}
+.map-point .point-dot,.map-point.goal .point-dot{r:7px;stroke-width:1.5}
+.map-point.tone-0{--dot:#bc6651}.map-point.tone-2{--dot:#ab7425}
+.map-point.tone-1{--dot:#4c805a}.map-point.tone-3{--dot:#637c74}
+.late-ring{fill:none;stroke:#b33426;stroke-width:1.6;stroke-dasharray:4 2}
+.axis-label,.region-label{fill:#536553;letter-spacing:0}
+.map-viewport .map-svg .point-hit{r:35px}
+.map-point .point-label{font-size:16px;fill:#324b3d}
+.event.short-slot small,.event.short-slot .event-kind{display:none!important}
+.event.short-slot b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.event.short-slot{display:flex;align-items:center}
+.event.worked{color:#46594a}
+.calendar-toolbar button,.zoom-tools a,.view-toggle a{min-height:36px;min-width:36px;display:inline-flex;align-items:center;justify-content:center;color:#415d50}
+@media(max-width:700px){
+  .map-footer{font-size:12px;color:#536553}
+  .map-viewport .map-svg .point-hit{r:44px}
+  .axis-label,.region-label{font-size:29px}
+  .map-svg.magnified:not(.dense) .point-label{display:block}
+  .zoom-tools a{padding:0 6px}
+  .form-pair{grid-template-columns:minmax(0,1fr)}
+  .event.short-slot{min-height:0;height:30px;padding-top:1px;padding-bottom:1px}
+  .section-title h1{font-size:21px}
+  .context-line{font-size:12px}
+  .quiet-details,.event-list a,.settings-card label{color:#506353;font-size:13px}
+}
+nav a{font-size:13px;color:#495f51}
+.context-line span:last-child{font-size:11px}
+.context-line{margin-bottom:12px}
+.history summary,.settings-card summary,.map-footer,.event-list a,.calendar-legend,.up-next span,.up-next a,.time-jump button,.view-toggle a,.zoom-tools a,.day-heading{font-size:12px;color:#48604e}
+.history summary,.settings-card summary,.text-button,.add-button{min-height:40px}
+.bubble-body .primary:not(.task-actions *),.primary:not(.task-actions *){background:#4b7055;color:white;font-size:14px}
+.time-jump button{padding:6px 12px}
+.help{font-size:13px;line-height:1.6;color:#526354}
+.help summary{list-style:none;min-height:36px;display:flex;align-items:center;cursor:pointer}
+.time-jump .help summary{font-size:19px;justify-content:center;min-width:36px}
+.time-jump{flex-wrap:wrap;align-items:center;max-width:100%;flex-shrink:1}
+.time-jump .help[open]{flex-basis:100%}
+.time-jump .help[open] summary{justify-content:flex-start}
+.calendar-scroll:not(.single-day) .event b{font-size:10px}
+.day-heading small{font-size:9px}
+.setup-hint,.settings-card .hint,.quiet-details li,.settings-card .text-button{font-size:13px;color:#506253}
+@media(max-width:700px){
+ header{padding:0 10px;gap:7px}
+ nav{gap:12px}
+ nav a{font-size:clamp(11px,3.2vw,14px)}
+ .section-title{margin-bottom:9px}
+ .budget{margin:8px 0}
+ .up-next{margin:5px 0;padding:8px 10px;gap:6px;font-size:13px}
+ .up-next a{width:auto}
+ .calendar-toolbar,.time-jump{margin:0 0 4px}
+ .time-jump button{font-size:12px;min-height:39px}
+ .time-jump{width:100%;justify-content:space-between}
+ .calendar-section .section-title small,footer{display:none}
+ .context-line:has(+ .calendar-section){display:none}
+ .calendar-scroll{max-height:72dvh}
+ .day-heading{font-size:11px}
+ .brand{flex-shrink:0}
+ .add-button{min-width:36px}
+ .calendar-scroll:not(.single-day) .event.short-slot b{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+
+.routines-section .section-title .add-button{flex-shrink:0;white-space:nowrap;font-size:14px}
+.private-policy label.check,.routine-group p,.settings-card p,.routine-row small,.private-policy p{font-size:13px;color:#526355}
+.private-policy button.secondary,.settings-card button.secondary,.bubble-body .text-button{min-height:42px;padding:8px 12px;font-size:14px}
+.calendar-legend span,.calendar-legend .legend-ghost{font-size:12px;color:#536353}
+@media(max-width:700px){
+  .calendar-scroll{max-height:clamp(310px,54dvh,550px)}
+  .context-line:has(~ .calendar-section){display:none}
+  .calendar-section .section-title{margin-top:8px}
+  .routines-section .section-title h1{font-size:21px}
+  .log-options summary{font-size:13px}
+  .bubble-body .task-actions button{min-height:48px}
+}

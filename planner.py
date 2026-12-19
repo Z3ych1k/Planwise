@@ -170,6 +170,14 @@ def mutate(state, data, today):
 
     task = next((t for t in state['tasks'] if t['id'] == field('id')), None)
     # Branch 2: create a new deadline/goal task or update an existing active task
+    if action == 'importance':
+        if not task or task['completed'] or not field('position').isdecimal():
+            raise ValueError('請檢查重要程度。')
+        score=int(field('position'))
+        if not 0 <= score <= 100:
+            raise ValueError('請檢查重要程度。')
+        task.update(importance=score, important=score>=50)
+        return
     if action == 'save':
         title, course, kind = field('title'), field('course'), field('kind')
         if not title or len(title) > 100 or len(course) > 60:
@@ -199,6 +207,8 @@ def mutate(state, data, today):
         if task is None:
             state['tasks'].append(dict(id=secrets.token_hex(8), completed=False, completed_on='', **values))
         else:
+            if values['important'] != task['important']:
+                task.pop('importance',None)
             task.update(values)
             task.pop('estimate_total',None)
             task.pop('awaiting',None)

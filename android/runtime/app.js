@@ -235,6 +235,9 @@
     } catch (error) { message(error.message); }
   });
   document.addEventListener('pointercancel', cleanupDrag);
+  document.addEventListener('toggle',event=>{
+    if(bubble&&bubble.contains(event.target))placeBubble();
+  },true);
   function followAnchor(event) {
     if (!bubble || bubble.contains(event.target)) return;
     if (opener?.isConnected) anchorPoint=pointFor(opener);
@@ -273,17 +276,114 @@
     anchorPoint=opener?pointFor(opener):{x:innerWidth/2,y:innerHeight/2};
     placeBubble();
   }
+  // Move only horizontally. A tap still opens the task and vertical swipes scroll.
+  const graph=document.querySelector('.map-svg');
+  if(graph){
+    const points=[...graph.querySelectorAll('.map-point')];
+    function fitGraph(){
+      const phone=innerWidth<700;
+      graph.setAttribute('viewBox',phone?'0 0 1000 910':'0 0 1000 570');
+      const sy=phone?1.6:1;
+      graph.querySelectorAll(':scope > path,:scope > rect').forEach(p=>p.setAttribute('transform','scale(1 '+sy+')'));
+      graph.querySelectorAll(':scope > text').forEach(label=>{
+        if(!label.dataset.orig)label.dataset.orig=label.getAttribute('y');
+        label.setAttribute('y',Number(label.dataset.orig)*sy);
+      });
+      points.forEach(point=>{
+        const {x,y}=point.dataset;
+        point.setAttribute('transform','translate(0 '+(y*(sy-1))+')');
+        const k=phone?3:1.65;
+        point.querySelector('.pin').setAttribute('transform','translate('+x+' '+y+') scale('+k+') translate(-'+x+' -'+y+')');
+      });
+    }
+    fitGraph();
+    window.addEventListener('resize',fitGraph);
+    for(const point of points){
+      point.addEventListener('pointerdown',e=>{
+        if(!e.isPrimary||e.button!==0)return;
+        const base=point.getAttribute('transform'),rect=graph.getBoundingClientRect();
+        let x=+point.dataset.x,active=false;
+        point.setPointerCapture(e.pointerId);
+        function move(ev){
+          if(ev.pointerId!==e.pointerId)return;
+          const dx=ev.clientX-e.clientX;
+          if(!active&&Math.abs(dx)<9)return;
+          active=true;
+          x=Math.max(69,Math.min(931,+point.dataset.x+dx*1000/rect.width));
+          point.setAttribute('transform',base+' translate('+(x-point.dataset.x)+' 0)');
+          point.classList.add('sliding');
+        }
+        async function stop(ev){
+          if(ev.pointerId!==e.pointerId)return;
+          point.removeEventListener('pointermove',move);
+          point.removeEventListener('pointerup',stop);
+          point.removeEventListener('pointercancel',stop);
+          point.classList.remove('sliding');
+          point.setAttribute('transform',base);
+          if(!active)return;
+          suppressClickUntil=Date.now()+400;
+          if(ev.type==='pointercancel')return;
+          const data=new URLSearchParams({action:'importance',id:point.dataset.key,tab:'map',position:Math.round(x/10),zoom:params.get('zoom')||1});
+          try{const result=await post(data);location.assign(result.redirect);}
+          catch(error){message(error.message);}
+        }
+        point.addEventListener('pointermove',move);
+        point.addEventListener('pointerup',stop);
+        point.addEventListener('pointercancel',stop);
+      });
+    }
+  }
 })();
 
-document.addEventListener('click',event=>{
-  const button=event.target.closest('button[data-hours]');
-  if(button){
-    button.form.elements.actual.value=button.dataset.hours;
-    button.form.elements.actual.dispatchEvent(new Event('input',{bubbles:true}));
+// Keep the one-line receipt in sync with both presets and manual input.
+function updateReceipt(form){
+  const picks=form.querySelector('.hour-picks[data-field]');
+  if(!picks)return;
+  const amount=form.elements[picks.dataset.field];
+  picks.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.hours===+amount.value)));
+  const receipt=form.querySelector('[data-range]');
+  if(!receipt)return;
+  const field=form.elements.session_start,day=form.elements.log_date;
+  const panel=receipt.closest('details');
+  if(panel.dataset.auto==='1' && amount.validity.valid && day.value===panel.dataset.today){
+    // When the user hasn't chosen a start, keep the same session end.
+    const m=Math.max(0,Number(panel.dataset.start)+30-Number(amount.value)*60);
+    field.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   }
+  const [hh,mm]=field.value.split(':').map(Number);
+  const end=hh*60+mm+60*Number(amount.value);
+  const lang=document.documentElement.lang||'zh-Hant';
+  const english=lang==='en';
+  const today=english?'Today':'今日';
+  const hrs=english?' h':lang==='zh-Hans'?' 小时':' 小時';
+  const clock=n=>String(n).padStart(2,'0');
+  const valid=field.value&&day.value&&end<=1440&&amount.validity.valid;
+  receipt.textContent=valid?
+    (day.value===receipt.closest('details').dataset.today?today:day.value)+' '+field.value+'–'+clock(Math.floor(end/60))+':'+clock(end%60)+' · '+amount.value+hrs:
+    (english?'Check time and duration':lang==='zh-Hans'?'请检查时段':'請檢查時段');
+  receipt.classList.toggle('risk',!valid);
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('.hour-picks[data-field] button');
+  if(!button)return;
+  const form=button.form,field=form.elements[button.parentElement.dataset.field];
+  if(button.hasAttribute('data-custom')){
+    const panel=field.closest('details');
+    if(panel)panel.open=true;
+    field.focus();field.select();return;
+  }
+  field.value=button.dataset.hours;
+  updateReceipt(form);
 });
-
-document.addEventListener('input',event=>{
-  const input=event.target;
-  if(input.name==='actual'&&input.form)input.form.querySelectorAll('[data-hours]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.hours)===Number(input.value))));
+for(const type of ['input','change'])document.addEventListener(type,e=>{
+  if(!e.target.form)return;
+  if(e.target.name==='session_start'||e.target.name==='log_date'){
+    const panel=e.target.closest('.log-options');
+    if(panel)panel.dataset.auto='0';
+  }
+  updateReceipt(e.target.form);
 });
+document.addEventListener('invalid',e=>{
+  const panel=e.target.closest('details');
+  if(panel)panel.open=true;
+},true);
