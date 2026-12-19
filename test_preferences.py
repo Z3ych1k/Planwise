@@ -143,6 +143,23 @@ class PreferencesTests(unittest.TestCase):
         self.assertIn('Reference hours for a full dot', en)
         self.assertNotIn('參考', en)
 
+    def test_completed_history_is_only_on_the_map(self):
+        for tab in ('map', 'schedule', 'events'):
+            page = render(empty_state(), query={'tab': [tab]})
+            self.assertEqual(page.count('class="history"'), int(tab == 'map'))
+
+    def test_add_action_matches_page_in_all_languages(self):
+        for lang in ('zh-Hant', 'zh-Hans', 'en'):
+            for tab in ('map', 'schedule', 'events'):
+                with self.subTest(lang=lang, tab=tab):
+                    page = render(dict(empty_state(), language=lang), query={'tab': [tab]})
+                    header = page.split('</header>')[0]
+                    self.assertEqual(header.count('class="add-button"'), 1)
+                    self.assertEqual(page.count('event_new=1'), int(tab == 'events'))
+                    self.assertIn('event_new=1' if tab == 'events' else 'add=1', header)
+                    self.assertNotIn('右上角', page)
+                    self.assertNotIn('Add event above', page)
+
     def test_mobile_grid_is_full_day_and_day_navigation_exists(self):
         """Verify single-day schedule mode renders full 00:00–24:00 grid with week-view toggle link."""
         html = render(empty_state(), query={'tab': ['schedule'], 'span': ['day']})

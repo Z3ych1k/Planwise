@@ -21,10 +21,15 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
   }
+  const grid=document.querySelector('.calendar-scroll');
+  const schedule=grid?.closest('main');
+  let scroller=grid;
+  function gridOffset(){
+    return scroller===grid ? 0 : grid.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
+  }
   function saveScroll() {
-    const scroller = document.querySelector('.calendar-scroll');
     if (scroller) {
-      try { sessionStorage.setItem(scrollKey, JSON.stringify({top:scroller.scrollTop,left:scroller.scrollLeft})); } catch (_) {}
+      try { sessionStorage.setItem(scrollKey, JSON.stringify({top:Math.max(0,scroller.scrollTop-gridOffset()),left:scroller.scrollLeft})); } catch (_) {}
     }
   }
   function closeBubble() {
@@ -109,8 +114,7 @@
     if (Date.now() < suppressClickUntil) { event.preventDefault(); return; }
     const jump = event.target.closest('[data-scroll-hour]');
     if (jump) {
-      const scroller = document.querySelector('.calendar-scroll');
-      scroller.scrollTop = Number(jump.dataset.scrollHour)*60;
+      scroller.scrollTop = gridOffset()+Number(jump.dataset.scrollHour)*60;
       saveScroll();
       return;
     }
@@ -186,7 +190,6 @@
     }
     drag.copy.style.left=`${event.clientX-drag.grabX}px`;
     drag.copy.style.top=`${event.clientY-drag.grabY}px`;
-    const scroller=drag.source.closest('.calendar-scroll');
     const bounds=scroller.getBoundingClientRect();
     if(event.clientY<bounds.top+90)scroller.scrollTop-=10;
     if(event.clientY>bounds.bottom-30)scroller.scrollTop+=10;
@@ -262,13 +265,44 @@
     } catch(error) {input.value='';message(error instanceof SyntaxError?tr('備份檔格式不正確，原有資料未更改。'):error.message || tr('無法讀取備份檔。'));}
   });
 
-  const scroller=document.querySelector('.calendar-scroll');
-  if(scroller) {
+  if(grid) {
     let saved;
     try { saved=JSON.parse(sessionStorage.getItem(scrollKey)); } catch (_) {}
-    scroller.scrollTop=saved?.top ?? Number(scroller.dataset.initialHour)*60;
+    // On short screens or with expanded help, let the whole schedule scroll
+    // instead of leaving a second, unusably small scrolling grid.
+    const section=grid.parentElement;
+    const panels=[...schedule.children,...section.children].filter(el=>el!==section&&el!==grid);
+    let previousTime=0;
+    function fitSchedule(){
+      const panelHeight=panels.reduce((sum,el)=>{
+        if(!el.offsetHeight)return sum;
+        const css=getComputedStyle(el);
+        return sum+el.offsetHeight+parseFloat(css.marginTop)+parseFloat(css.marginBottom);
+      },0);
+      const usePage=getComputedStyle(schedule).display==='flex' && schedule.clientHeight-panelHeight<210;
+      const next=usePage?schedule:grid;
+      if(scroller===next)return;
+      if(scroller===grid||scroller.scrollTop>=gridOffset())previousTime=scroller.scrollTop-gridOffset();
+      scroller.removeEventListener('scroll',saveScroll);
+      scroller.scrollTop=0;
+      schedule.classList.toggle('scroll-page',usePage);
+      scroller=next;
+      if(!usePage)grid.scrollTop=previousTime;
+      scroller.addEventListener('scroll',saveScroll,{passive:true});
+    }
+    fitSchedule();
+    if(scroller===grid||saved?.top){
+      scroller.scrollTop=gridOffset()+(saved?.top ?? Number(grid.dataset.initialHour)*60);
+    }
     scroller.scrollLeft=saved?.left ?? 0;
     scroller.addEventListener('scroll',saveScroll,{passive:true});
+    if(window.ResizeObserver){
+      const observer=new ResizeObserver(fitSchedule);
+      for(const el of [schedule,...panels])observer.observe(el);
+    }else{
+      window.addEventListener('resize',fitSchedule);
+      schedule.addEventListener('toggle',fitSchedule,true);
+    }
   }
   if (bubble) {
     const id=bubble.dataset.anchorId;
@@ -276,7 +310,8 @@
     anchorPoint=opener?pointFor(opener):{x:innerWidth/2,y:innerHeight/2};
     placeBubble();
   }
-  // Move only horizontally. A tap still opens the task and vertical swipes scroll.
+  // WebView may pan the SVG viewport even with touch-action on its children.
+  // Reserve touches beginning on a dot, leaving blank canvas free to scroll.
   const graph=document.querySelector('.map-svg');
   if(graph){
     const points=[...graph.querySelectorAll('.map-point')];
@@ -299,15 +334,21 @@
     fitGraph();
     window.addEventListener('resize',fitGraph);
     for(const point of points){
+      point.addEventListener('touchstart',e=>{
+        if(e.cancelable)e.preventDefault();
+      },{passive:false});
+      point.addEventListener('contextmenu',e=>e.preventDefault());
+      point.addEventListener('dragstart',e=>e.preventDefault());
       point.addEventListener('pointerdown',e=>{
         if(!e.isPrimary||e.button!==0)return;
         const base=point.getAttribute('transform'),rect=graph.getBoundingClientRect();
-        let x=+point.dataset.x,active=false;
+        let x=+point.dataset.x,active=false,vertical=false;
         point.setPointerCapture(e.pointerId);
         function move(ev){
           if(ev.pointerId!==e.pointerId)return;
           const dx=ev.clientX-e.clientX;
-          if(!active&&Math.abs(dx)<9)return;
+          if(!active&&Math.abs(ev.clientY-e.clientY)>Math.max(9,Math.abs(dx)))vertical=true;
+          if(vertical||(!active&&Math.abs(dx)<9))return;
           active=true;
           x=Math.max(69,Math.min(931,+point.dataset.x+dx*1000/rect.width));
           point.setAttribute('transform',base+' translate('+(x-point.dataset.x)+' 0)');
@@ -319,13 +360,19 @@
           point.removeEventListener('pointerup',stop);
           point.removeEventListener('pointercancel',stop);
           point.classList.remove('sliding');
-          point.setAttribute('transform',base);
-          if(!active)return;
+          if(ev.type==='pointercancel'||vertical){
+            point.setAttribute('transform',base);
+            return;
+          }
+          if(!active){
+            // Cancelling touchstart suppresses the compatibility click.
+            if(e.pointerType==='touch')openBubble(point,ev);
+            return;
+          }
           suppressClickUntil=Date.now()+400;
-          if(ev.type==='pointercancel')return;
           const data=new URLSearchParams({action:'importance',id:point.dataset.key,tab:'map',position:Math.round(x/10),zoom:params.get('zoom')||1});
           try{const result=await post(data);location.assign(result.redirect);}
-          catch(error){message(error.message);}
+          catch(error){point.setAttribute('transform',base);message(error.message);}
         }
         point.addEventListener('pointermove',move);
         point.addEventListener('pointerup',stop);
