@@ -158,7 +158,10 @@ public class MainActivity extends Activity {
     }
 
     private void navigateBack() {
-        if (web.canGoBack()) web.goBack(); else finish();
+        web.evaluateJavascript("!!(window.planwiseCloseTop && window.planwiseCloseTop())", handled -> {
+            if (isFinishing() || isDestroyed() || "true".equals(handled)) return;
+            if (web.canGoBack()) web.goBack(); else finish();
+        });
     }
     @Override public void onBackPressed() { navigateBack(); }
     @Override protected void onDestroy() {

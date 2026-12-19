@@ -160,6 +160,13 @@ class PreferencesTests(unittest.TestCase):
                     self.assertNotIn('右上角', page)
                     self.assertNotIn('Add event above', page)
 
+    def test_only_success_messages_float_outside_the_layout(self):
+        page = render(empty_state(), notice='已儲存。', success=True)
+        self.assertNotIn('class="notice"', page)
+        self.assertIn('已儲存。', page.split('</main>')[1])
+        error = render(empty_state(), notice='未儲存：資料錯誤')
+        self.assertIn('role="alert">未儲存：資料錯誤', error.split('</main>')[0])
+
     def test_mobile_grid_is_full_day_and_day_navigation_exists(self):
         """Verify single-day schedule mode renders full 00:00–24:00 grid with week-view toggle link."""
         html = render(empty_state(), query={'tab': ['schedule'], 'span': ['day']})

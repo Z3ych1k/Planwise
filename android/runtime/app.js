@@ -21,14 +21,28 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
   }
+  if (toast.textContent) message(toast.textContent);
+  PlanwisePanels.install(document,tr);
   const grid=document.querySelector('.calendar-scroll');
   const schedule=grid?.closest('main');
   let scroller=grid;
+  const guide=document.querySelector('#schedule-guide');
+  const guideButton=document.querySelector('.schedule-info');
+  let gridPosition=0;
+  function showGuide(open){
+    if(!guide || open===!guide.hidden)return;
+    if(open)gridPosition=scroller.scrollTop;
+    guideButton.setAttribute('aria-expanded',String(open));
+    guide.hidden=!open;
+    grid.querySelector('.time-table').hidden=open;
+    if(!open)scroller.scrollTop=gridPosition;
+    else if(scroller===grid)grid.scrollTop=0;
+  }
   function gridOffset(){
     return scroller===grid ? 0 : grid.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
   }
   function saveScroll() {
-    if (scroller) {
+    if (scroller && guide.hidden) {
       try { sessionStorage.setItem(scrollKey, JSON.stringify({top:Math.max(0,scroller.scrollTop-gridOffset()),left:scroller.scrollLeft})); } catch (_) {}
     }
   }
@@ -88,6 +102,7 @@
       bubble?.remove();
       bubble = next;
       document.body.append(bubble);
+      PlanwisePanels.install(bubble,tr);
       placeBubble();
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         bubble.animate([{opacity:0,transform:'scale(.08)'},{opacity:1,transform:'scale(1)'}],{duration:220,easing:'cubic-bezier(.2,.8,.25,1)'});
@@ -112,8 +127,16 @@
     const close = event.target.closest('[data-close-bubble]');
     if (close) { event.preventDefault(); closeBubble(); return; }
     if (Date.now() < suppressClickUntil) { event.preventDefault(); return; }
+    const help=event.target.closest('button.help');
+    if(help){ PlanwisePanels.help(help,tr); return; }
+    if(event.target.closest('.schedule-info,[data-return-grid]')){
+      showGuide(guide.hidden);
+      guideButton.focus({preventScroll:true});
+      return;
+    }
     const jump = event.target.closest('[data-scroll-hour]');
     if (jump) {
+      showGuide(false);
       scroller.scrollTop = gridOffset()+Number(jump.dataset.scrollHour)*60;
       saveScroll();
       return;
@@ -122,8 +145,16 @@
     if (anchor) { event.preventDefault(); openBubble(anchor,event); return; }
     if (bubble && !event.target.closest('.anchor-bubble')) closeBubble();
   });
+  window.planwiseCloseTop=()=>{
+    if(PlanwisePanels.close())return true;
+    if(bubble){closeBubble();return true;}
+    if(guide && !guide.hidden){showGuide(false);return true;}
+    return false;
+  };
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { closeBubble(); if (drag) cleanupDrag(); }
+    if(event.key!=='Escape')return;
+    if(window.planwiseCloseTop())event.preventDefault();
+    if(drag)cleanupDrag();
   });
   document.addEventListener('submit', async event => {
     const form = event.target;
@@ -139,7 +170,10 @@
     }
     if (!form.closest('.anchor-bubble')) { saveScroll(); return; }
     event.preventDefault();
-    if(form.classList.contains('task-trash')&&!confirm(tr('確定刪除此任務？')))return;
+    if(form.classList.contains('task-trash')){
+      await translations;
+      if(!await PlanwisePanels.confirmDelete(tr))return;
+    }
     const button = event.submitter;
     const actions=form.closest('.anchor-bubble').querySelectorAll('.task-actions button');
     if (button?.closest('.task-actions')) actions.forEach(el=>el.disabled=true);
@@ -268,7 +302,7 @@
   if(grid) {
     let saved;
     try { saved=JSON.parse(sessionStorage.getItem(scrollKey)); } catch (_) {}
-    // On short screens or with expanded help, let the whole schedule scroll
+    // On short screens or with expanded warnings, let the whole schedule scroll
     // instead of leaving a second, unusably small scrolling grid.
     const section=grid.parentElement;
     const panels=[...schedule.children,...section.children].filter(el=>el!==section&&el!==grid);
@@ -332,6 +366,15 @@
       });
     }
     fitGraph();
+    const viewport=graph.parentElement;
+    try{
+      const pos=JSON.parse(sessionStorage.getItem('map-after-drag'));
+      sessionStorage.removeItem('map-after-drag');
+      if(pos){
+        viewport.scrollTo(pos.x,pos.y);
+        window.scrollTo(0,pos.page);
+      }
+    }catch(_){}
     window.addEventListener('resize',fitGraph);
     for(const point of points){
       point.addEventListener('touchstart',e=>{
@@ -371,7 +414,13 @@
           }
           suppressClickUntil=Date.now()+400;
           const data=new URLSearchParams({action:'importance',id:point.dataset.key,tab:'map',position:Math.round(x/10),zoom:params.get('zoom')||1});
-          try{const result=await post(data);location.assign(result.redirect);}
+          try{
+            const result=await post(data);
+            try{
+              sessionStorage.setItem('map-after-drag',JSON.stringify({x:viewport.scrollLeft,y:viewport.scrollTop,page:scrollY}));
+            }catch(_){}
+            location.assign(result.redirect);
+          }
           catch(error){point.setAttribute('transform',base);message(error.message);}
         }
         point.addEventListener('pointermove',move);
@@ -397,6 +446,8 @@ function updateReceipt(form){
     const m=Math.max(0,Number(panel.dataset.start)+30-Number(amount.value)*60);
     field.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
   }
+  const display=form.querySelector('[data-for=session_start]');
+  if(display)display.textContent=field.value||'—';
   const [hh,mm]=field.value.split(':').map(Number);
   const end=hh*60+mm+60*Number(amount.value);
   const lang=document.documentElement.lang||'zh-Hant';

@@ -1434,5 +1434,41 @@
   "圓點填滿參考工時（小時）": [
     "圆点填满参考工时（小时）",
     "Reference hours for a full dot"
+  ],
+  "點選時段可記錄投入。拖動任務可調整時間，固定事項不會移動。": [
+    "点选时段可记录投入。拖动任务可调整时间，固定事项不会移动。",
+    "Tap a block to log time. Drag tasks to reschedule them. Fixed events stay in place."
+  ],
+  "回到時間表": [
+    "回到时间表",
+    "Back to schedule"
+  ],
+  "清除日期": [
+    "清除日期",
+    "Clear date"
+  ],
+  "取消": [
+    "取消",
+    "Cancel"
+  ],
+  "刪除任務": [
+    "删除任务",
+    "Delete task"
+  ],
+  "上一個月": [
+    "上个月",
+    "Previous month"
+  ],
+  "下一個月": [
+    "下个月",
+    "Next month"
+  ],
+  "上一年": [
+    "上一年",
+    "Previous year"
+  ],
+  "下一年": [
+    "下一年",
+    "Next year"
   ]
 }
