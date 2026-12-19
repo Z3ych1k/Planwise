@@ -21,9 +21,9 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
   }
-  if (toast.textContent) message(toast.textContent);
+  if (toast.textContent) message(toast.textContent.replace(/[。.]$/u,''));
   PlanwisePanels.install(document,tr);
-  const grid=document.querySelector('.calendar-scroll');
+  const grid=document.querySelector('.calendar-section:not(.show-overview) .calendar-scroll');
   const schedule=grid?.closest('main');
   let scroller=grid;
   const guide=document.querySelector('#schedule-guide');
@@ -118,6 +118,10 @@
     if (!type.includes('application/json')) throw new Error(tr('頁面已過期，請重新整理後再試。'));
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || tr('修改未儲存。'));
+    if(grid?.classList.contains('single-day') && result.redirect==='/?tab=schedule'){
+      const day=document.querySelector('.day-picker .selected');
+      if(day) result.redirect=day.getAttribute('href');
+    }
     return result;
   }
   function stamp(minute) {
@@ -127,6 +131,16 @@
     const close = event.target.closest('[data-close-bubble]');
     if (close) { event.preventDefault(); closeBubble(); return; }
     if (Date.now() < suppressClickUntil) { event.preventDefault(); return; }
+    const hours=event.target.closest('.strip-hours');
+    if(hours && event.detail){
+      const box=hours.getBoundingClientRect();
+      const hour=Math.max(0,Math.min(23,Math.floor(24*(event.clientY-box.top)/box.height)));
+      const url=new URL(hours.closest('a').href);
+      url.searchParams.set('hour',hour);
+      event.preventDefault();
+      location.assign(url);
+      return;
+    }
     const help=event.target.closest('button.help');
     if(help){ PlanwisePanels.help(help,tr); return; }
     if(event.target.closest('.schedule-info,[data-return-grid]')){
@@ -194,6 +208,10 @@
     }
   });
 
+  // WebView can start native long-press selection during a touch drag.
+  for (const type of ['contextmenu','dragstart']) document.addEventListener(type,event=>{
+    if(event.target.closest('.event[data-draggable=true]'))event.preventDefault();
+  });
   function cleanupDrag() {
     if (!drag) return;
     drag.copy?.remove();
@@ -203,7 +221,7 @@
   }
   document.addEventListener('pointerdown', event => {
     const source = event.target.closest('.event[data-draggable="true"]');
-    if (!source || (event.pointerType==='mouse' && event.button!==0)) return;
+    if (!source || !event.isPrimary || event.button!==0) return;
     closeBubble();
     const rect=source.getBoundingClientRect();
     drag={source,x:event.clientX,y:event.clientY,grabX:event.clientX-rect.left,grabY:event.clientY-rect.top,rect,active:false,pointerId:event.pointerId,target:null};
@@ -218,6 +236,7 @@
       drag.source.classList.add('drag-origin');
       drag.copy=drag.source.cloneNode(true);
       drag.copy.removeAttribute('id');
+      drag.copy.classList.remove('drag-origin');
       drag.copy.classList.add('drag-copy');
       Object.assign(drag.copy.style,{position:'fixed',width:`${drag.rect.width}px`,height:`${drag.rect.height}px`,pointerEvents:'none',zIndex:'100'});
       document.body.append(drag.copy);
@@ -325,7 +344,12 @@
       scroller.addEventListener('scroll',saveScroll,{passive:true});
     }
     fitSchedule();
-    if(scroller===grid||saved?.top){
+    const hour=params.get('hour');
+    if(hour!==null && /^(?:[0-9]|1[0-9]|2[0-3])$/.test(hour)){
+      scroller.scrollTop=gridOffset()+Math.max(0,Number(hour)-1)*60;
+      params.delete('hour');
+      history.replaceState(null,'','/?'+params);
+    }else if(scroller===grid||saved?.top){
       scroller.scrollTop=gridOffset()+(saved?.top ?? Number(grid.dataset.initialHour)*60);
     }
     scroller.scrollLeft=saved?.left ?? 0;

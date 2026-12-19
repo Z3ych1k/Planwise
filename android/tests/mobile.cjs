@@ -40,7 +40,11 @@ with TemporaryDirectory() as folder, make_server(folder+'/test.json') as app:
   await page.locator('.help').tap();
   await page.locator('.help-panel').waitFor();
   assert.deepEqual(await map.boundingBox(),mapBox);
+  assert.equal(await page.locator('.help-panel').evaluate(n=>getComputedStyle(n,'::before').position),'absolute');
   await page.keyboard.press('Escape');
+  const chevrons=await page.locator('.map-list summary,.history summary').evaluateAll(nodes=>
+    nodes.map(n=>[getComputedStyle(n).listStyleType,getComputedStyle(n,'::after').content]));
+  assert.deepEqual(chevrons,[['none','"›"'],['none','"›"']]);
   const point = page.locator('[data-key="'+id+'"]');
   let opens = 0;
   page.on('request', r => { if (r.url().includes('/bubble?')) opens++; });
@@ -56,6 +60,7 @@ with TemporaryDirectory() as folder, make_server(folder+'/test.json') as app:
     const position = Number(await point.getAttribute('data-x'));
     assert.equal(position < 500, target < 195);
     await page.locator('.ui-toast').waitFor({timeout:2000});
+    assert.equal(await page.locator('.ui-toast').textContent(),'已儲存');
     assert.deepEqual(await map.boundingBox(),mapBox);
     await page.reload();
     assert.equal(Number(await point.getAttribute('data-x')),position);
@@ -102,6 +107,14 @@ with TemporaryDirectory() as folder, make_server(folder+'/test.json') as app:
     await page.locator('.schedule-info').tap();
     assert.equal(await gridTop(),top,"Restoring time on "+width);
   }
+  await page.locator('.view-toggle a').first().tap();
+  await page.locator('.overview-panel').waitFor();
+  assert.equal(await page.locator('.strip-hours').count(),7);
+  await page.locator('.strip-hours').nth(3).tap();
+  await page.locator('.single-day').waitFor();
+  assert.equal(await page.locator('.day-heading').count(),1);
+  await page.locator('.back-week').tap();
+  await page.locator('.calendar-scroll:not(.single-day)').waitFor();
   await page.locator('nav a').last().tap();
   await page.locator('[data-for=language]').tap();
   await page.getByRole('button',{name:'English',exact:true}).tap();

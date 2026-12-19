@@ -49,6 +49,30 @@ def request(state, path, **fields):
     return handler.server.state, result[0]
 
 
+class CalendarViewTests(unittest.TestCase):
+    def test_cross_day_drag_preserves_duration_and_unobstructed_slots(self):
+        from test_planner import state
+        days=[(TODAY+timedelta(days=i)).isoformat() for i in range(7)]
+        s=state([task('A',5,120),task('B',6,90),task('C',6,60)],{d:210 for d in days})
+        s['availability']={d:[[540,750]] for d in days}
+        refresh(s,TODAY)
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'test.json'
+            s,(status,reply)=request(s,path,action='move_block',id='A',source_date=D0,
+                source_start='09:00',source_end='11:00',new_date=days[4],new_start='10:00')
+            self.assertEqual((status,reply['message']),(200,'已儲存'))
+            self.assertIsNotNone(s['proposal'])
+            restored,_=load_state(path,TODAY)
+            self.assertIn(dict(task_id='A',date=days[4],start=600,end=720),restored['calendar'])
+        with patch('android.runtime.main.today_hk',return_value=TODAY):
+            page=render(restored,query={'tab':['schedule'],'view':['overview']})
+        self.assertEqual(page.count('class="strip-hours"'),7)
+        self.assertIn('10:30–11:30',page)
+        # C would overlap B, so it must not appear as a fake 30-minute ghost.
+        self.assertEqual(page.count('ghost destination'),1)
+        self.assertIn('solid origin',page)
+
+
 class FixedEventTests(unittest.TestCase):
     """Tests for fixed-event immutability, single-occurrence cancellation, and override boundaries."""
 

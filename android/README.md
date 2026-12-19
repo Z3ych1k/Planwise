@@ -1,8 +1,10 @@
-# 本地 Android 0.5.7 Preview
+# 本地 Android 0.5.8 Preview
 
-`hk.planwise.app`／versionCode 9，Android 7+，arm64-v8a 及 x86_64。與 `hk.planwise.nas` 是不同應用，可並存。
+`hk.planwise.app`／versionCode 10，Android 7+，arm64-v8a 及 x86_64。與 `hk.planwise.nas` 是不同應用，可並存。
 
 此版完全本地使用，不需要 NAS 或網絡；資料在應用私有目錄 `planwise.json`，不與 NAS 自動同步。第三頁可經 Android 系統檔案介面匯入／匯出 JSON。相同套件及簽章可覆蓋升級；移除應用或清除資料會刪除本機紀錄，請先匯出備份。
+
+0.5.8 將時間行程分為總覽與時間表。總覽顯示七天的 24 小時分佈、前移建議及提醒，時間表保留整欄闊度供調整與記錄。
 
 0.5.7 使用浮動說明及儲存提示。時間行程的說明與時間格共用同一區域，時間、日期與各類選單共用圓角視窗。
 
@@ -18,6 +20,6 @@
 bash android/build-apk.sh
 ```
 
-未設定環境變數時，腳本仍可使用 `PLANWISE_ANDROID_TOOLS` 的舊工具鏈目錄。Gradle 8.14.3／AGP 8.13.0／Chaquopy 17.2。共用根目錄 Python 模組及翻譯 JSON、`android/runtime/` 的四個 UI 檔案複製入 APK，不包含個人資料。輸出 `output/android/Planwise-Local-0.5.7-preview.apk`。
+未設定環境變數時，腳本仍可使用 `PLANWISE_ANDROID_TOOLS` 的舊工具鏈目錄。Gradle 8.14.3／AGP 8.13.0／Chaquopy 17.2。共用根目錄 Python 模組及翻譯 JSON、`android/runtime/` 的四個 UI 檔案複製入 APK，不包含個人資料。輸出 `output/android/Planwise-Local-0.5.8-preview.apk`。
 
 預覽版使用本機 debug 簽章；需要相同金鑰才能保留資料覆蓋升級，私鑰不提交 GitHub。Android 真機觸控、覆蓋安裝保留資料及檔案選擇器仍需實機驗收；瀏覽器尺寸驗證不等於真機測試。

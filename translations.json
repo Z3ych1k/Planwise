@@ -807,6 +807,10 @@
     "数据已导入，原有数据已另存备份。",
     "Data imported. Previous data was backed up locally."
   ],
+  "已儲存": [
+    "已保存",
+    "Saved"
+  ],
   "已儲存。": [
     "已保存。",
     "Saved."
@@ -1470,5 +1474,21 @@
   "下一年": [
     "下一年",
     "Next year"
+  ],
+  "總覽": [
+    "总览",
+    "Overview"
+  ],
+  "時間表": [
+    "时间表",
+    "Timetable"
+  ],
+  "全週": [
+    "全周",
+    "Week"
+  ],
+  "點日期或時段查看單日行程": [
+    "点日期或时段查看单日行程",
+    "Tap a date or time to open the day."
   ]
 }

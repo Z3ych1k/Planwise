@@ -45,12 +45,24 @@ const PlanwisePanels = (() => {
     const {dialog,content} = panel(tr('使用說明'),'help-panel',tr);
     content.append(trigger.nextElementSibling.content.cloneNode(true));
     dialog.showModal();
-    const rect = trigger.getBoundingClientRect();
-    const left = Math.max(12,Math.min(rect.left,innerWidth-dialog.offsetWidth-12));
-    const top = rect.bottom + 8 + dialog.offsetHeight <= innerHeight - 12 ?
-      rect.bottom + 8 : Math.max(12,rect.top-dialog.offsetHeight-8);
-    Object.assign(dialog.style,{margin:'0',left:left+'px',top:top+'px',
-      transformOrigin:(rect.left+rect.width/2-left)+'px '+(top<rect.top?'bottom':'top')});
+    const icon = trigger.querySelector('span');
+    function position(){
+      const rect = trigger.getBoundingClientRect();
+      const mark = icon.getBoundingClientRect();
+      const left = Math.max(12,Math.min(rect.left-6,innerWidth-dialog.offsetWidth-12));
+      const spaceBelow = innerHeight-rect.bottom, spaceAbove=rect.top;
+      const above = spaceBelow < dialog.offsetHeight+24 && spaceAbove > spaceBelow;
+      dialog.classList.toggle('above',above);
+      dialog.style.maxHeight=Math.max(90,(above?spaceAbove:spaceBelow)-22)+'px';
+      const top = above ? rect.top-dialog.offsetHeight-4 : rect.bottom+4;
+      const tip = mark.left+mark.width/2-left;
+      dialog.style.setProperty('--tip',tip+'px');
+      Object.assign(dialog.style,{margin:'0',left:left+'px',top:top+'px',
+        transformOrigin:tip+'px '+(above?'bottom':'top')});
+    }
+    position();
+    window.addEventListener('resize',position);
+    dialog.addEventListener('close',()=>window.removeEventListener('resize',position));
   }
   function confirmDelete(tr) {
     const {dialog,content} = panel(tr('確定刪除此任務？'),'delete-panel',tr);

@@ -77,7 +77,7 @@ CLOSE=control_icon('M6 6l12 12M6 18L18 6')
 
 
 def help_button(content):
-    return f'<button type="button" class="help" aria-haspopup="dialog">ⓘ 使用說明</button><template>{content}</template>'
+    return f'<button type="button" class="help" aria-haspopup="dialog"><span aria-hidden="true">ⓘ</span> 使用說明</button><template>{content}</template>'
 
 
 def task_map(state,today,zoom):
@@ -114,21 +114,59 @@ def proposal_panel(state):
         return ''
     tasks={t['id']:t for t in state['tasks']}
     _,old,new=preview_parts(state)
-    names=sorted({b['task_id'] for b in old+new})
+    def ranges(blocks, ident):
+        return '、'.join(f'{b["date"][5:]} {stamp(b["start"])}–{stamp(b["end"])}'
+                         for b in blocks if b['task_id']==ident)
+
     rows=''
-    for ident in names:
-        before=[b for b in old if b['task_id']==ident]
-        after=[b for b in new if b['task_id']==ident]
-        if not before or not after:
-            continue
-        a,b=before[0],after[0]
-        rows+=f'<li><b data-user>{h(tasks[ident]["title"])}</b><span>{a["date"][5:]} {stamp(a["start"])} → {b["date"][5:]} {stamp(b["start"])}</span></li>'
+    for ident in sorted({b['task_id'] for b in old+new}):
+        before=ranges(state['calendar'],ident)
+        after=ranges(pending['after'],ident)
+        rows+=f'<li><b data-user>{h(tasks[ident]["title"])}</b><span>{before or "—"} → {after or "—"}</span></li>'
     return f'''<details class="move-panel"><summary>有前移建議，可稍後查看</summary><div class="move-panel-content"><div><span class="eyebrow">A LITTLE TIME OPENED UP</span><h2>空出一點時間，要把後面的事提前嗎？</h2><p>原安排仍可記錄與調整；半透明是建議位置，只有確認後才會採用。</p><ul>{rows}</ul></div><div class="move-actions"><form method="post" action="/">{hidden('confirm_move',tab='schedule')}<input type="hidden" name="revision" value="{pending['id']}"><button class="primary">確認前移</button></form><form method="post" action="/">{hidden('keep_plan',tab='schedule')}<input type="hidden" name="revision" value="{pending['id']}"><button class="secondary">保留原安排</button></form></div></div></details>'''
 
 
-def render_calendar(state,today,styles,span='week',offset=0):
+def week_strip(state, today, instances, tasks, styles):
+    """Seven full days at a glance. The detail view retains the actual time scale."""
+    bars = {today + timedelta(days=i): [] for i in range(7)}
+
+    def add(block, kind):
+        day = datetime.fromisoformat(block['date']).date()
+        if day not in bars:
+            return
+        uid = f'bar{day.day}_{len(bars[day])}'
+        top = 100 * block['start'] / 1440
+        height = 100 * (block['end'] - block['start']) / 1440
+        styles.append(f'#{uid}{{top:{top:.4f}%;height:{height:.4f}%}}')
+        bars[day].append(f'<i id="{uid}" class="{kind}"></i>')
+
+    for block in instances:
+        add(block, block['category']+'-event')
+    for block in state.get('calendar',[]):
+        add(block, 'tone-'+str(rank(tasks[block['task_id']],today)))
+    for block in state['work_log']:
+        if 'start' in block:
+            add(block, 'logged')
+
+    axis = ''.join(f'<span>{hour:02d}</span>' for hour in range(0,25,6))
+    columns = ''
+    for i,(day,items) in enumerate(bars.items()):
+        href = link(tab='schedule',span='day',day=i)
+        columns += (f'<a href="{href}" aria-label="{day}" class="strip-day">'
+                    f'<span>週{"一二三四五六日"[day.weekday()]}</span><b>{day.day}</b>'
+                    f'<div class="strip-hours">{"".join(items)}</div></a>')
+    return (f'<div class="week-strip"><div class="strip-labels">{axis}</div>{columns}</div>'
+            '<p class="strip-caption">點日期或時段查看單日行程</p>')
+
+
+def render_calendar(state,today,styles,span='week',offset=0,show_overview=False):
     days=[(today+timedelta(days=i)).isoformat() for i in (range(7) if span=='week' else [offset])]
-    accepted,old,new=preview_parts(state)
+    old=preview_parts(state)[1]
+    # Show whole suggested blocks only in gaps. The overview compares all
+    # times, including suggestions that would replace other accepted blocks.
+    occupied_slots = set(cells(state.get('calendar',[])))
+    new = [block for block in (state.get('proposal') or {}).get('after',[])
+           if occupied_slots.isdisjoint(cells([block]))]
     tasks={t['id']:t for t in state['tasks']}
     instances=occurrences(state,today,today+timedelta(days=6))
     private_cells=event_cells(state,today,'private')
@@ -180,7 +218,39 @@ def render_calendar(state,today,styles,span='week',offset=0):
     jump=''.join(f'<button type="button" data-scroll-hour="{hour}">{label}</button>' for hour,label in [(0,'00–08'),(8,'08–16'),(16,'16–24'),(max(0,current_floor()//60-1),'現在')])
     guide='<div class="setup-hint">先把課程、輪班和睡眠／私人時間放進「事項」。未被佔用的時間才是可管理空檔；此處沒有預設上班時段。<a href="/?tab=events">去設定 →</a></div>' if not state.get('events') else ''
     calendar_warning='<p class="hint">目前只內置 2026–2027 香港公眾假期；其他年份僅按工作星期區分。</p>' if today.year not in YEARS or (today+timedelta(days=6)).year not in YEARS else ''
-    return f'''<section class="calendar-section"><div class="section-title"><div><span class="eyebrow">FIRST LIFE, THEN THE GAPS</span><h1>{today.year} 年 {today.month} 月 <small>的時間留白</small></h1></div><div class="view-toggle"><a class="{'selected' if span=='week' else ''}" href="{link(tab='schedule',span='week')}">週總覽</a><a class="{'selected' if span=='day' else ''}" href="{link(tab='schedule',span='day',day=offset)}">單日</a></div></div>{summary(overview(state,today,current_floor()))}{calendar_warning}<div class="up-next"><span>接下來</span><b>{next_up}</b><a href="/?tab=events">事項與私人時間 ↗</a></div>{proposal_panel(state)}<div class="calendar-toolbar"><div class="time-jump">{jump}<button type="button" class="schedule-info" aria-label="使用說明" aria-controls="schedule-guide" aria-expanded="false">ⓘ</button></div></div><div class="day-picker">{dates}</div><div class="calendar-scroll {'single-day' if span=='day' else ''}" data-initial-hour="{max(0,current_floor()//60-1)}"><section id="schedule-guide" hidden><h2>使用說明</h2><div class="calendar-legend"><span>■ DDL 任務</span><span>■ 固定事項</span><span>▧ 私人時間</span><span class="legend-ghost">半透明：待確認</span></div>{guide}<p>週總覽可看七天；點日期可展開完整單日。</p><p>點選時段可記錄投入。拖動任務可調整時間，固定事項不會移動。</p><button type="button" class="secondary" data-return-grid>回到時間表</button></section><div class="time-table"><div class="clockheads">{heads}</div><div class="clockbody"><div class="time-axis">{labels}</div>{columns}</div></div></div><p class="calendar-foot">00:00–24:00 · 半小時一格 · 點選展開氣泡，拖動調整<span>未佔用空檔 {duration(max(total,0))}</span></p>{f'<details class="quiet-details"><summary>待留意的任務 · {len(missing)}</summary><ul>{warning}</ul></details>' if missing else ''}</section>'''
+    info = summary(overview(state,today,current_floor()))
+    attention = f'<details class="quiet-details"><summary>待留意的任務 · {len(missing)}</summary><ul>{warning}</ul></details>' if missing else ''
+    week = week_strip(state,today,instances,tasks,styles)
+    badge = '<i class="pending-dot" aria-label="有前移建議，可稍後查看"></i>' if state.get('proposal') else ''
+    toggle = ''.join(
+        f'<a class="{"selected" if current else ""}" aria-current="{"page" if current else "false"}" href="{link(tab="schedule",span=span,day=offset,view=view)}">{name}{mark}</a>'
+        for view,name,current,mark in [('overview','總覽',show_overview,badge),('grid','時間表',not show_overview,'')]
+    )
+    if span=='day':
+        dates=f'<a class="back-week" href="{link(tab="schedule",span="week")}">全週</a>'+dates
+    return f'''<section class="calendar-section {"show-overview" if show_overview else ""}">
+    <div class="section-title"><h1>{today.year} 年 {today.month} 月</h1><div class="view-toggle">{toggle}</div></div>
+    <div class="overview-panel" {"" if show_overview else "hidden"}>
+      {info}{calendar_warning}
+      <div class="up-next"><span>接下來</span><b>{next_up}</b><a href="/?tab=events">事項與私人時間 ↗</a></div>
+      {proposal_panel(state)}{attention}
+      {week}
+      <div class="calendar-legend"><span>■ DDL 任務</span><span>■ 固定事項</span><span>▧ 私人時間</span><span>已投入</span></div>
+      <p class="strip-caption">未佔用空檔 {duration(max(total,0))}</p>
+    </div>
+    <div class="calendar-toolbar"><div class="time-jump">{jump}<button type="button" class="schedule-info" aria-label="使用說明" aria-controls="schedule-guide" aria-expanded="false">ⓘ</button></div></div>
+    <div class="day-picker">{dates}</div>
+    <div class="calendar-scroll {'single-day' if span=='day' else ''}" data-initial-hour="{max(0,current_floor()//60-1)}">
+      <section id="schedule-guide" hidden><h2>使用說明</h2>
+        <div class="calendar-legend"><span>■ DDL 任務</span><span>■ 固定事項</span><span>▧ 私人時間</span><span class="legend-ghost">半透明：待確認</span></div>
+        {guide}<p>週總覽可看七天；點日期可展開完整單日。</p>
+        <p>點選時段可記錄投入。拖動任務可調整時間，固定事項不會移動。</p>
+        <button type="button" class="secondary" data-return-grid>回到時間表</button>
+      </section>
+      <div class="time-table"><div class="clockheads">{heads}</div><div class="clockbody"><div class="time-axis">{labels}</div>{columns}</div></div>
+    </div>
+    <p class="calendar-foot">00:00–24:00 · 半小時一格 · 點選展開氣泡，拖動調整<span>未佔用空檔 {duration(max(total,0))}</span></p>
+    </section>'''
 
 
 def shortcuts(field, amount):
@@ -345,9 +415,15 @@ def render(state,notice='',edit='',demo=False,query=None,success=False):
     styles=[f'.map-svg{{width:{zoom*100:g}%}}'+('.map-viewport{max-height:none}' if zoom<=1 else '')]
     active=[t for t in state['tasks'] if not t['completed']]
     completed=[t for t in state['tasks'] if t['completed']]
-    body=events_panel(state,today) if tab=='events' else render_calendar(state,today,styles,query.get('span',['week'])[0] if query.get('span',['week'])[0]=='day' else 'week',offset) if tab=='schedule' else task_map(state,today,zoom)
+    if tab=='events':
+        body=events_panel(state,today)
+    elif tab=='schedule':
+        span='day' if query.get('span')==['day'] else 'week'
+        body=render_calendar(state,today,styles,span,offset,query.get('view')==['overview'])
+    else:
+        body=task_map(state,today,zoom)
     if tab=='map' and state.get('proposal'):
-        body='<a class="pending-link" href="/?tab=schedule">有前移建議，可稍後查看 →</a>'+body
+        body='<a class="pending-link" href="/?tab=schedule&amp;view=overview">有前移建議，可稍後查看 →</a>'+body
     if tab=='map':
         history=''.join(f'<a href="{link(tab=tab,task=t["id"])}">✓ <span data-user>{h(t["title"])}</span><span>{t["completed_on"]}</span></a>' for t in completed)
         body+=f'''<details class="history"><summary>已完成 · {len(completed)}</summary>{history or '<p>完成的事會留在這裡。</p>'}</details>'''
@@ -429,7 +505,7 @@ class Handler(BaseHTTPRequestHandler):
                 notice='設定已儲存。'
             elif action in ('cut_tail','join_parts'):
                 adjust_parts(updated,data)
-                notice='已儲存。'
+                notice='已儲存'
             elif action in ('confirm_move','keep_plan'):
                 decide(updated,action,data.get('revision',[''])[0],today_hk())
                 notice='已確認前移，新位置已成為正式安排。' if action=='confirm_move' else '已保留原安排，空出的時間留白。'
@@ -455,10 +531,9 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     effort_action(updated,data,today_hk())
                     refresh(updated,today_hk(),propose=True,not_before=current_floor())
-                notice='已儲存，原安排保留；你可以繼續操作，或查看新的前移建議。' if updated.get('proposal') else '已儲存。'
+                notice='已儲存，原安排保留；你可以繼續操作，或查看新的前移建議。' if updated.get('proposal') else '已儲存'
                 if action=='cancel_occurrence':notice='已移除這一次事項，其他日期照常；釋放的時間已留白。'
-                elif action=='move_event':notice='已調整這一次事項，其他重複日期不變，空檔已重新計算。'
-                elif action=='move_block':notice='已移動這段任務，手動位置會保留；固定事項與私人時間已檢查。'
+                elif action in ('move_block','move_event','importance'):notice='已儲存'
             save_state(self.server.data_path,updated)
             self.server.state,self.server.notice=updated,notice
             self.server.saved=True
