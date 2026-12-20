@@ -1,7 +1,7 @@
 name: NAS preview checks
 on:
   push:
-    branches: [feature/nas-server, feature/nas-cloudflare, feature/nas-cloudflare-oop]
+    branches: [feature/planwise-v1, feature/nas-server, feature/nas-cloudflare, feature/nas-cloudflare-oop]
   pull_request:
     paths: ['nas/**', '*.py', 'translations.json', 'compose*.yaml', '.env.cloudflare.example', '.dockerignore', '.github/workflows/nas-check.yml']
 permissions:
@@ -16,6 +16,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -r nas/requirements.txt
       - run: python -m unittest discover -v
+      - run: node --check nas/static/panels.js
       - run: node --check nas/static/ui.js
       - run: node --test nas/test_client.cjs
       - run: node --check android/runtime/app.js
@@ -48,8 +49,10 @@ jobs:
           docker build --platform linux/amd64 -f /tmp/planwise-previous/nas/Dockerfile -t planwise-nas:previous /tmp/planwise-previous
           python nas/check_upgrade.py
       - name: Verify trusted and untrusted Docker peers
+        if: github.ref_name != 'feature/planwise-v1'
         run: python nas/check_proxy_container.py
       - name: Verify pinned cloudflared image without connecting a tunnel
+        if: github.ref_name != 'feature/planwise-v1'
         run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true cloudflare/cloudflared:2026.11.0 --version
       - if: failure()
         run: docker logs nas-test || true
