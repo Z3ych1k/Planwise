@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setUserAgentString(settings.getUserAgentString()+" PlanwiseNAS/0.3.1");
+        settings.setUserAgentString(settings.getUserAgentString()+" PlanwiseNAS/0.5.8");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient() {
@@ -65,7 +65,8 @@ public class MainActivity extends Activity {
                 Uri uri=request.getUrl();
                 if (!trusted(uri)) return new WebResourceResponse("text/plain","UTF-8",new java.io.ByteArrayInputStream(new byte[0]));
                 String file=null,mime=null;
-                if ("/static/ui.js".equals(uri.getPath())) { file="ui.js";mime="application/javascript"; }
+                if ("/static/panels.js".equals(uri.getPath())) { file="panels.js";mime="application/javascript"; }
+                else if ("/static/ui.js".equals(uri.getPath())) { file="ui.js";mime="application/javascript"; }
                 if ("/static/ui.css".equals(uri.getPath())) { file="ui.css";mime="text/css"; }
                 if (file!=null) try { return new WebResourceResponse(mime,"UTF-8",getAssets().open(file)); } catch (Exception ignored) { }
                 return null;
@@ -160,6 +161,12 @@ public class MainActivity extends Activity {
         if(request==SAVE_FILE) { String source=pendingExport;pendingExport=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&source!=null)saveExport(data.getData(),source); }
     }
     private void toast(String message) { Toast.makeText(this,message,Toast.LENGTH_LONG).show(); }
-    @Override public void onBackPressed() { if(web.canGoBack())web.goBack();else super.onBackPressed(); }
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("Boolean(window.planwiseCloseTop && window.planwiseCloseTop())", handled -> {
+            if ("true".equals(handled) || isFinishing() || isDestroyed()) return;
+            if (web.canGoBack()) web.goBack();
+            else super.onBackPressed();
+        });
+    }
     @Override protected void onDestroy() { if(upload!=null)upload.onReceiveValue(null);web.destroy();super.onDestroy(); }
 }

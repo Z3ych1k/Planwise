@@ -64,7 +64,7 @@ if __name__ == '__main__':
         docker('exec', name, 'python', '-m', 'nas.manage', 'backup-db', '/data/before-upgrade.sqlite3')
         docker('rm', '-f', name)  # Only this uniquely named disposable CI container.
         health = start('planwise-nas:test', volume, name)
-        assert health['version'] == '0.3.1', health
+        assert health['version'] == '0.5.8', health
         assert rows(name) == before, 'Existing account, plan or session rows changed during startup.'
         current = request('/api/state')  # Reuse the old cookie, without signing in again.
         assert current['user'] == previous['user'] and current['state'] == previous['state']
@@ -73,7 +73,7 @@ if __name__ == '__main__':
         request('/api/register',dict(invite_code=invitation['code'],username='invitedmember',password='Invited-test-password',password_confirm='Invited-test-password'))
         new = request('/api/state')
         assert not new['user']['is_admin'] and new['state']['tasks'] == []
-        print('0.2.0 -> 0.3.1: accounts, full plans and sessions preserved; backup and invite registration passed.')
+        print('0.2.0 -> 0.5.8: accounts, full plans and sessions preserved; backup and invite registration passed.')
     finally:
         subprocess.run(['docker','rm','-f',name],check=False)
         subprocess.run(['docker','volume','rm',volume],check=False)

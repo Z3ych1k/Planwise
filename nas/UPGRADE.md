@@ -1,109 +1,114 @@
-# 開發版 0.3.1 升級注意事項
+# 已有 NAS 的保留資料更新指南
 
-先按下文第 1、2 節核對原專案、資料卷並將備份複製到容器外。保留舊 Compose 和舊映像。這次不變更資料庫結構。
+適用於 fnOS x86-64 的 Planwise NAS 0.2.x／0.3.x 升級至 0.5.8 Preview，以及日後用同一份資料更新程式。新用戶請看[首次安裝](INSTALL.md)。
 
-將完整開發版解壓到獨立目錄，使用根目錄 compose.yaml。核對原有埠、環境設定及 /data 的實際來源，特別注意相對路徑會隨目錄改變。保留原專案名及資料卷。先執行 docker compose -p 原專案名 config 確認，再執行 docker compose -p 原專案名 up -d --build planwise。不要同時開兩個服務寫入同一資料庫，不要刪除資料卷。
+**順序是先備份，再更新 Docker，核對舊資料後才更新 NAS APK。** GitHub 更新後，NAS 不會自動部署。整個過程不用刪除專案、不用重新建帳號、不用匯入 JSON。請先暫停所有裝置的編輯，直到驗收完成。
 
-確認 /healthz 顯示 0.3.1，檢查舊帳號、任務、私人時間和手動位置，再恢復編輯。若看見空白帳號或資料，先停止新服務，核對掛載並切回原設定。NAS APK 需要新版內置介面才有拆分功能，先升級服務端。
+## 1. 找回原專案及資料
 
-以下為歷史版本教程，舊版下載和版本號只適用於 0.3.0。
-
-# 已有 NAS 的保留資料更新：0.2.0 → 0.3.0
-
-本次需更新 **NAS Docker 程式**。GitHub 上的程式更新不會自動替換已運行的容器。更新完成後，瀏覽器重新整理即可；**NAS APK 需覆蓋安裝 0.3.0**，因為它內置介面以支援快速離線顯示。本地 Android 仍用 0.5.2，無須更新。
-
-資料庫更新只新增 `invitations` 資料表，保留原帳號、密碼雜湊、任務、課程、私人時間、偏好和有效登入狀態。**沿用原專案及原 `/data` 掛載**；不用重建管理員或重新匯入個人 JSON。
-
-## 1. 先確認目前專案和資料位置
-
-在 fnOS Docker 管理介面，打開**原本的 Compose 專案**，記下：
-
-- 專案名稱及原 Compose 內容。
-- NAS 對外埠，例如 9473；舊版也可能是 8088。
-- 容器掛載到 `/data` 的**實際來源**：資料卷名稱，或你自訂的 NAS 資料夾。
-
-預設資料卷通常是 `planwise-nas_planwise-data`，但 fnOS 的專案名稱可能改變它；以實際掛載為準。不要為這次更新新建另一個 Compose 專案，也不要直接把自訂掛載改回預設值。
-
-NAS 主機終端可以查看（替換實際容器名稱）：
+在 fnOS 的 Docker 專案、容器和掛載頁查看原設定。記下專案名、服務名、埠、綁定 IP、容器的 `/data` 來源，以及舊 Compose、`.env` 和任何額外設定。把舊專案目錄保留。下列指令均在 **NAS 主機終端** 執行，請在同一個 shell 完成，先切到舊專案目錄。
 
 ```sh
-docker inspect 你的容器名稱 --format '{{index .Config.Labels "com.docker.compose.project"}}'
-docker inspect 你的容器名稱 --format '{{json .Mounts}}'
+docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}'
+OLD=planwise-nas-planwise-1   # 換成上一行顯示的實際容器名稱
+PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$OLD")
+echo "$PROJECT"
+docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}} {{.Name}} {{.Source}}{{end}}{{end}}' "$OLD"
+docker exec "$OLD" sh -c 'echo "$PLANWISE_DATABASE"; test -s /data/planwise.sqlite3'
 ```
 
-第二條輸出中，找 `Destination` 為 `/data` 的一項，記下 `Name`／`Source`。若切換到主機終端更新，須用相同專案名稱；必要時每條 Compose 指令加 `-p 原專案名稱`。不要僅依資料夾名稱猜測。
+- `volume` 類型記下實際 **Name**，例如 `planwise-nas_planwise-data`。`bind` 類型則記下 **Source 絕對路徑**。新目錄使用相同的相對路徑可能指向不同資料。
+- 專案名空白、沒有 `/data`、資料庫路徑曾自訂或最後一條失敗時，先確認原本用哪一份資料庫。以下範例假設標準服務名 `planwise` 及 `/data/planwise.sqlite3`。
+- 不要執行 `docker compose down -v`、清理資料卷、刪除舊專案資料，或讓兩套 Planwise 同時對原資料庫寫入。
 
-## 2. 更新前備份，另存到容器外
+## 2. 備份到容器外，先驗證再升級
 
-先暫停所有裝置上的編輯，直到更新完成。以下選一種方法；備份檔名若已存在，改用另一個日期／時間，指令不會覆寫舊備份。
-
-**原 Compose 資料夾內的 NAS 主機終端：**
+在同一個主機終端執行。若 NAS 家目錄空間有限，請將 `SAFE` 設到另一個有權限的 NAS 備份目錄。
 
 ```sh
-docker compose exec planwise python -m nas.manage backup-db /data/before-0.3.0-2026-11-12.sqlite3
-docker compose cp planwise:/data/before-0.3.0-2026-11-12.sqlite3 ./before-0.3.0-2026-11-12.sqlite3
+umask 077
+STAMP=$(date +%Y%m%d-%H%M%S)
+SAFE="$HOME/planwise-backups/$STAMP"
+mkdir -p "$SAFE"
+DB="before-$STAMP.sqlite3"
+IMAGE=$(docker inspect -f '{{.Image}}' "$OLD")
+docker image tag "$IMAGE" "planwise-nas:rollback-$STAMP"
+docker exec "$OLD" python -m nas.manage backup-db "/data/$DB" &&
+docker cp "$OLD:/data/$DB" "$SAFE/$DB" &&
+chmod 600 "$SAFE/$DB" &&
+docker run --rm --network none --read-only --user 0:0 -v "$SAFE:/backup:ro" "$IMAGE" \
+  python -c 'import sqlite3,sys; c=sqlite3.connect("file:/backup/"+sys.argv[1]+"?mode=ro&immutable=1",uri=True); assert c.execute("PRAGMA integrity_check").fetchall()==[("ok",)]; print("OK, accounts:",c.execute("SELECT count(*) FROM users").fetchone()[0])' "$DB"
+echo "$SAFE/$DB"
 ```
 
-確認 NAS 資料夾已出現非空的 `.sqlite3` 備份檔，最好再複製一份到電腦。這是完整資料庫備份，包含所有帳號和行程，請妥善保管。
+**確認印出 OK 和預期帳號數目才繼續。** 若 `docker cp` 的檔案權限不足，使用有 Docker 權限的 NAS 管理員終端操作。請把驗證過的檔案另存至受保護的異機備份位置，記下時間戳及回退映像名稱。不要只複製正在使用的主資料庫檔案，尚在 WAL 的變更可能遺失。
 
-**只用 fnOS 圖形介面：**
+| 資料 | 位置和用途 |
+| --- | --- |
+| 全站 SQLite | `/data/planwise.sqlite3`，包含帳號、密碼雜湊、登入狀態、邀請碼記錄、每人任務、課程、私人時間、設定及投入紀錄。完整備份可還原整站，須限制存取。 |
+| 個人 JSON | 「事項與設定」匯出，只用於單一帳號的移轉或復原。匯入會覆蓋該帳號的行程。 |
+| 唯讀 HTML／裝置快取 | 供離線查看。無法還原帳號或更新 NAS。登出後自行保管已下載的檔案。 |
+| Compose、`.env`、舊映像 | 另行保存，用於還原服務配置。不要將私密設定或備份提交 Git。 |
 
-1. 打開原容器的互動終端，執行 `python -m nas.manage backup-db /data/before-0.3.0-2026-11-12.sqlite3`。
-2. 從容器的檔案／資料卷管理功能，把該備份複製到另一個 NAS 資料夾或電腦。若 GUI 沒有複製功能，在主機終端用 `docker cp 你的容器名稱:/data/before-0.3.0-2026-11-12.sqlite3 ./before-0.3.0-2026-11-12.sqlite3`。
+## 3. 建置新版，指定舊掛載
 
-請用上述 SQLite 備份命令，不要在運行中只複製主資料庫檔而漏掉 WAL。第三頁個人 JSON 可以另外匯出，不能代替全部帳號的資料庫備份。
+下載[開發分支完整 ZIP](https://github.com/Z3ych1k/Planwise/archive/refs/heads/feature/planwise-v1.zip)，解壓到獨立目錄，切換到含根目錄 `compose.yaml`、`.dockerignore` 和 `nas/` 的那層。沿用原本的埠、IP 和環境設定。下列兩種掛載方式只選一種。
 
-## 3. 更新原有 Compose 專案
-
-### 單檔 Compose：fnOS 圖形介面
-
-在**原專案**編輯 Compose，保留原 `name`、對外埠、環境設定及 `/data` 掛載。只更新以下兩個版本值：
+**原先使用 Docker volume**。保留服務內的 `- planwise-data:/data`，把檔案最底部的頂層 `volumes` 改成如下內容。請把名稱換成第 1 步的實際 Name。加上 `external: true` 後名稱錯誤會停止啟動，避免誤建空卷。
 
 ```yaml
-build:
-  context: "https://github.com/Z3ych1k/Planwise.git#nas-v0.3.0-preview"
-  dockerfile: nas/Dockerfile
-image: planwise-nas:0.3.0
+volumes:
+  planwise-data:
+    external: true
+    name: planwise-nas_planwise-data
 ```
 
-保留這些欄位原本的縮排和位置，不要只貼這一段取代整份 Compose。也可參照 [完整新版 compose.yaml](../compose.yaml) 比對；有自訂埠和掛載時保留你的設定。
+**原先使用 bind mount**。把 `services.planwise.volumes` 改成下列片段，換成原本的絕對路徑。確認該目錄內已有原資料庫且 UID/GID 10001 可讀寫。可移除不用的頂層 `volumes` 宣告。
 
-保存後對原專案執行**重新建置並啟動／重新部署**，查看建置日誌。這次需從 GitHub、Docker Hub 和 Python 套件來源下載。單純按「重啟舊容器」不會取得新程式；只拉取映像也不適用，這個 Compose 使用原始碼建置。
+```yaml
+    volumes:
+      - type: bind
+        source: /vol1/docker/planwise/data
+        target: /data
+        bind:
+          create_host_path: false
+```
 
-### 單檔 Compose：NAS 主機終端
-
-在原 Compose 資料夾，修改上述版本值後執行：
+**主機終端更新**。先檢查輸出的專案名、埠、掛載、建置目錄及資料庫路徑。確認正確才執行第二組。
 
 ```sh
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
-docker compose logs --tail 80 planwise
+docker compose -p "$PROJECT" config
+docker compose -p "$PROJECT" build planwise
 ```
-
-不用先執行 `down`。Compose 會重建程式容器並沿用原掛載，服務會短暫中斷；裝置可在恢復後重新整理。
-
-### 完整原始碼部署包
-
-下載 0.3.0 完整原始碼，更新原部署目錄內的程式，保留自己的 Compose 設定、專案名稱及掛載。原本使用 `nas/compose.yaml` 的，以上每一條 Compose 指令都要加 `-f nas/compose.yaml`，例如：
 
 ```sh
-docker compose -f nas/compose.yaml up -d --build
+docker compose -p "$PROJECT" up -d --no-build --pull never planwise
+docker compose -p "$PROJECT" ps
+docker compose -p "$PROJECT" logs --tail=60 planwise
+NEW=$(docker compose -p "$PROJECT" ps -q planwise)
+docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Type}} {{.Name}} {{.Source}}{{end}}{{end}}' "$NEW"
 ```
 
-不要只換 `nas/compose.yaml` 卻留下舊程式；此模式的建置來源是本機完整原始碼。
+**fnOS 圖形介面更新**。完成備份後，可改為編輯原 Compose 專案，保留原名、埠及已核對的掛載，指定新版完整原始碼目錄，重新建置並更新服務。若介面無法切換目錄或執行建置，使用上面的主機終端方法。單按重啟仍會使用舊映像。
 
-## 4. 驗證，然後更新 NAS APK
+## 4. 驗收與手機更新
 
-1. 打開 `http://NAS的IP:原埠/healthz`，應有 `"version":"0.3.0"` 和 `"ok":true`。
-2. 網頁重新整理，登入**原管理員帳號及原密碼**，核對原有行程。
-3. 第三頁出現「邀請碼管理」；產生單次、7 天有效的邀請碼。新使用者由登入頁「以邀請碼建立帳號」，自選密碼；不影響其他人的表。
-4. 手機下載新版 `Planwise-NAS-0.3.0-preview.apk`，直接覆蓋安裝同一應用，**不要先卸載**，保留 NAS 地址與本機快取。發布版沿用舊簽章。舊 0.2.0 NAS APK 仍可登入舊帳號，但看不到新註冊／邀請碼介面。
+1. 對照第 1 步，確認 `/data` 的來源完全相同。開啟 `http://NAS的IP:原埠/healthz`，本版應為 `0.5.8`。
+2. 在電腦強制重新整理，使用原帳號確認舊任務、課程、私人時間、投入紀錄、拆分及手動位置。若看到空表，**先停止新版並核對掛載及登入帳號**。不要建立新管理員或匯入空的備份。
+3. 手機用新版 `Planwise-NAS-0.5.8-preview.apk` 覆蓋安裝舊 NAS 版。APK 內置介面支援離線開啟，必須另外升級。保持相同的 NAS 網址，再核對同一帳號。若 Android 報簽章衝突，先保留舊 App，查清安裝來源。本地 Android 版是另一個 App。
+4. 先在其中一端建立測試任務，另一端重新整理後確認，再恢復正常使用。把新版目錄、專案名和掛載記錄留作下次更新。
 
-管理員建立和忘記密碼的方式沿用 [安裝教程第三步](INSTALL.md#第三步建立管理員與自己設定的密碼)，沒有新預設密碼。若原帳號突然找不到或變空白，先檢查 `/data` 是否仍掛到第一步記錄的來源，保留舊資料卷，不要立刻重建帳號。
+## 5. 出問題如何回退
 
-## 必須保留的項目
+如果只是掛載錯，先停新服務，修正到原來的卷或目錄再啟動。以下是需要回到升級前資料時的做法。恢復備份會回到備份當刻，後來的變更要另外保留。先將目前資料庫另做備份，保留原卷。
 
-不要執行 `docker compose down -v`、刪除原資料卷或勾選「刪除資料」；不要把備份覆蓋到正在運行的資料庫。若需回復備份，先停服務、保留當前資料副本，再在獨立資料卷驗證備份，避免覆蓋更新後新增的資料。
+```sh
+docker compose -p "$PROJECT" stop planwise
+RESTORE="planwise-restore-$(date +%Y%m%d-%H%M%S)"
+docker volume create "$RESTORE"
+docker run --rm --network none --user 0:0 -v "$SAFE:/backup:ro" -v "$RESTORE:/data" \
+  "planwise-nas:rollback-$STAMP" sh -ec 'test ! -e /data/planwise.sqlite3; cp "/backup/$1" /data/planwise.sqlite3; chown 10001:10001 /data /data/planwise.sqlite3' sh "$DB"
+echo "$RESTORE"
+```
 
-參考 Docker 官方：[up 重新建立容器時保留掛載資料卷](https://docs.docker.com/reference/cli/docker/compose/up/)、[專案名稱優先次序](https://docs.docker.com/compose/how-tos/project-name/)、[down -v 會移除資料卷](https://docs.docker.com/reference/cli/docker/compose/down/)。尚未在你的 fnOS 主機上代為更新。
+在舊專案的 Compose **副本**內，將 `image` 指向前面記下的 `planwise-nas:rollback-時間戳`，移除 `build` 和 `pull_policy: build`。依第 3 步 volume 範例掛上新還原卷，`name` 改成剛印出的實際值。確認沒有再掛舊目錄。在該副本目錄執行 `docker compose -p "$PROJECT" config`，核對後用 `docker compose -p "$PROJECT" up -d --no-build --pull never planwise` 啟動，重新驗收。這樣可避免混用舊的 WAL、SHM 旁檔，原卷仍可供排查。

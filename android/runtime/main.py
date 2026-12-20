@@ -423,7 +423,7 @@ def render(state,notice='',edit='',demo=False,query=None,success=False):
     else:
         body=task_map(state,today,zoom)
     if tab=='map' and state.get('proposal'):
-        body='<a class="pending-link" href="/?tab=schedule&amp;view=overview">有前移建議，可稍後查看 →</a>'+body
+        body+='<a class="pending-link" href="/?tab=schedule&amp;view=overview">有前移建議，可稍後查看 →</a>'
     if tab=='map':
         history=''.join(f'<a href="{link(tab=tab,task=t["id"])}">✓ <span data-user>{h(t["title"])}</span><span>{t["completed_on"]}</span></a>' for t in completed)
         body+=f'''<details class="history"><summary>已完成 · {len(completed)}</summary>{history or '<p>完成的事會留在這裡。</p>'}</details>'''

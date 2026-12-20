@@ -2,7 +2,13 @@
 
 安排大學生的 DDL，保留課程、私人時間與長期目標。以半小時為單位，不使用 AI。
 
-## 第一次使用｜Windows／macOS
+## NAS 0.5.8 Preview · fnOS x86-64
+
+**[已有 NAS，備份及更新](nas/UPGRADE.md)　·　[全新安裝及管理員密碼](nas/INSTALL.md)　·　[Docker Compose](compose.yaml)　·　[完整原始碼 ZIP](https://github.com/Z3ych1k/Planwise/archive/refs/heads/feature/planwise-v1.zip)**
+
+這條開發分支從完整目錄建置 Docker。舊版先備份 SQLite、沿用原 `/data` 掛載，更新容器後再覆蓋安裝 NAS APK。手機底部導覽、任務氣泡、拖動、分段記錄、總覽及時間表已同步。電腦會在圓點旁顯示標題，手機保留圓點。詳見 [NAS 使用說明](nas/README.md)。
+
+## 課程示範版首次使用｜Windows／macOS
 
 下載本分支的完整 ZIP（GitHub **Code → Download ZIP**），先全部解壓，再打開含 `main.py` 和 `nas/` 的資料夾。需要 Python 3.11 或以上。本機試用只需要 Python 和瀏覽器。
 
@@ -36,19 +42,10 @@ python3 main.py
 
 | 使用方式 | 資料與連線 | 安裝 |
 | --- | --- | --- |
-| NAS 網頁＋NAS APK 0.3.0 Preview | NAS 上每帳號一張表，同帳號跨裝置同步；離線唯讀 | [詳細教程與管理員密碼設定](nas/INSTALL.md) |
-| 本地 Android 0.5.2 Preview | 手機內獨立 JSON，不需要 NAS 或網絡 | [本地 Android 說明](android/README.md) |
+| NAS 網頁＋NAS APK 0.5.8 Preview | NAS 上每帳號一張表，同帳號跨裝置同步；離線唯讀 | [詳細教程與管理員密碼設定](nas/INSTALL.md) |
+| 本地 Android 0.5.8 Preview | 手機內獨立 JSON，不需要 NAS 或網絡 | [本地 Android 說明](android/README.md) |
 
 本地 Android 的內置介面在 `android/runtime/`。課程入口、NAS 網頁和 NAS APK 共用 Flask 服務及網頁介面。
-
-## NAS 入口
-
-- 此分支另提供 **[Cloudflare HTTPS 試作與批准步驟](nas/CLOUDFLARE.md)**、[獨立 Compose](compose.cloudflare.yaml) 和 [多帳號實測紀錄](nas/CLOUDFLARE_TESTING.md)。尚未啟用公網入口，原內網部署檔保留原樣。
-- **[直接查看／複製 Compose](compose.yaml)**：開發版 0.3.1 請將整個專案解壓至 fnOS 再建置；預設網址 `http://NAS的IP:9473/`。
-- **[安裝教程](nas/INSTALL.md)**：fnOS 圖形介面、終端部署、管理員帳號與密碼、重設密碼、升級與備份。
-- **[版本下載](https://github.com/Z3ych1k/Planwise/releases/tag/nas-v0.3.0-preview)**：部署包、NAS APK、Compose 及教程；本地 Android 仍用 0.5.2。
-- **[已有 NAS 的保留資料更新步驟](nas/UPGRADE.md)**：先備份，再更新原 Compose 專案；網頁重新整理，NAS APK 覆蓋升級。
-- [NAS 說明與驗證](nas/README.md)。
 
 已啟動容器但未設帳號：在**容器互動終端**執行：
 

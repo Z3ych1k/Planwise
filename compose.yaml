@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: nas/Dockerfile
     platform: linux/amd64
-    image: planwise-nas:0.3.1
+    image: planwise-nas:0.5.8
     pull_policy: build
     ports:
       - "${PLANWISE_BIND_IP:-0.0.0.0}:${PLANWISE_PORT:-9473}:8080"

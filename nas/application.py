@@ -186,7 +186,7 @@ def create_app(config=None):
     def health():
         with closing(store.connect()) as db:
             db.execute('SELECT 1 FROM users LIMIT 1').fetchone()
-        return jsonify(ok=True, edition='nas', api_version=1, version='0.3.1')
+        return jsonify(ok=True, edition='nas', api_version=1, version='0.5.8')
 
     @app.post('/api/login')
     def login():
@@ -351,9 +351,10 @@ def create_app(config=None):
         root = Path(app.static_folder)
         html = (root/'index.html').read_text(encoding='utf-8')
         css = (root/'ui.css').read_text(encoding='utf-8')
-        js = (root/'ui.js').read_text(encoding='utf-8')
+        js = (root/'panels.js').read_text(encoding='utf-8') + '\n' + (root/'ui.js').read_text(encoding='utf-8')
         payload = json.dumps(current,ensure_ascii=True).replace('<','\\u003c')
         html = html.replace('<link rel="stylesheet" href="/static/ui.css">', '<style>'+css+'</style>')
+        html = html.replace('<script src="/static/panels.js" defer></script>', '')
         html = html.replace('<script src="/static/ui.js" defer></script>', '')
         html = html.replace('</body>', '<script type="application/json" id="offline-data">'+payload+'</script><script>'+js+'</script></body>')
         response = app.response_class(html,mimetype='text/html',headers={'Content-Disposition':'attachment; filename="planwise-readonly.html"'})

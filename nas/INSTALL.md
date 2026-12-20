@@ -1,164 +1,72 @@
-# fnOS 安裝教程與管理員密碼
+# Planwise NAS 0.5.8 Preview 安裝指南
 
-適用 fnOS／x86-64／Docker Compose v2。預設埠 **9473**，網頁和 NAS APK 使用同一 NAS 地址。外出先連 ZeroTier，再使用可到達的 NAS IP。
+適用於 fnOS x86-64、Docker Compose V2、局域網或 ZeroTier。**已經用過 NAS 版，請先看[保留舊資料更新](UPGRADE.md)**，不要重建管理員。
 
-**已有容器及資料：先看 [保留資料更新教程](UPGRADE.md)，不要新建另一個專案。** 已啟動新容器但從未建立帳號，直接看第三步「建立管理員」。
+## 1. 準備完整目錄
 
-## 第一步：取得 Compose
+1. 下載 [feature/planwise-v1 完整 ZIP](https://github.com/Z3ych1k/Planwise/archive/refs/heads/feature/planwise-v1.zip)，在 NAS 解壓。這是持續更新的開發分支，要重現同一版請記下所用的 Git 提交。
+2. 找到同時有 [compose.yaml](../compose.yaml)、`.dockerignore`、`insights.py`、`planner.py`、`nas/Dockerfile` 和 `nas/static/` 的那一層。這就是下面指令的工作目錄。只上傳 YAML 會缺少建置檔。需要能下載基礎映像和 Python 套件。
+3. 先確定 NAS 的內網 IP、要用的 TCP 埠及哪些裝置需要連線。範例採用 `192.168.1.100` 和 `9473`，請換成自己的值。Docker 容器內固定用 `8080`。
 
-將完整專案解壓至 NAS，保留 .dockerignore、nas/ 及根目錄 Python 檔案。0.3.1 開發版從目前目錄建置，避免誤用舊版遠端標籤。單檔安裝舊版仍可使用 [0.3.0 Release](https://github.com/Z3ych1k/Planwise/releases/tag/nas-v0.3.0-preview)。
+可在根目錄新增純文字 `.env`。例如只監聽指定的 NAS 內網 IP，填入以下三行。
 
-第一次建置需要 NAS 能連 GitHub、Docker Hub 和 Python 套件來源。使用中的終端只需連到 NAS。
+```dotenv
+PLANWISE_BIND_IP=192.168.1.100
+PLANWISE_PORT=9473
+PLANWISE_COOKIE_SECURE=0
+```
 
-## 第二步：啟動服務
+留空採用預設的 `0.0.0.0:9473`，會監聽 NAS 的所有 IPv4 介面。請按需要用防火牆限制來源，只讓可信 LAN、ZeroTier 裝置存取。指定內網 IP 後，外出要經 ZeroTier 路由到這個 IP 才能連線。要直接使用 NAS 的 ZeroTier IP，可綁定該 IP 或讓兩個介面都監聽並限制來源。本設定使用 HTTP，不要做公網端口轉發。
 
-### A. fnOS Docker 圖形介面
+## 2. 啟動服務，兩種方式選一種
 
-選單名稱可能隨 fnOS 版本略有不同，操作對象是 Docker 的 Compose 專案及其容器。
+**fnOS 圖形介面**　打開 Docker 的 Compose 專案管理，選本地專案目錄，指定剛才解壓的根目錄及根目錄的 `compose.yaml`。專案名建議 `planwise-nas`。保留 `planwise-data:/data`，選擇建置及啟動。若介面僅支援拉取映像或無法指定建置目錄，請用下列終端指令。
 
-1. 開啟 **Docker → Compose／專案 → 新增**。
-2. 專案名稱可用 `planwise-nas`，選擇保存專案設定的資料夾。
-3. 在解壓後的專案根目錄選取 compose.yaml。
-4. 啟動／建置。首次需下載映像和套件；查看建置日誌，等待容器進入「執行中／健康」。
-5. 瀏覽器開啟 `http://NAS的IP:9473/`。例如 NAS 為 `192.168.1.100`，就是 `http://192.168.1.100:9473/`。
-
-能看到登入畫面代表服務已啟動，**不代表帳號已建立**。
-
-### B. NAS 主機終端／SSH，完整專案部署
-
-把完整專案放入 NAS 資料夾，`cd` 到該資料夾，使用有 Docker 權限的 NAS 終端執行：
+**NAS 主機終端／SSH**　在上述目錄執行。後面範例均使用根目錄 Compose。
 
 ```sh
-docker compose up -d --build
+docker compose version
+docker compose config --quiet
+docker compose up -d --build planwise
 docker compose ps
-docker compose logs --tail 80 planwise
+docker compose logs --tail=60 planwise
 ```
 
-若沒有 Docker 權限，使用 NAS 管理員終端，或依原本管理方式在指令前加 `sudo`。
+瀏覽器打開 `http://192.168.1.100:9473/healthz`，確認 `ok` 為 `true`、`edition` 為 `nas`、`version` 為 `0.5.8`。登入網址是 `http://192.168.1.100:9473/`。如果改了埠，兩個網址都要更改。設定頁底部的 `v` 數字是個人資料版本，程式版本請看健康檢查。
 
-### C. 完整原始碼部署包
+## 3. 首次設定管理員
 
-完整解壓，`cd` 到含 `nas/` 的專案根目錄：
+沒有預設密碼。只做下面其中一種，指令內的 `admin` 是自訂帳號名，`--admin` 才是授予管理員權限的選項。
 
-```sh
-docker compose -f nas/compose.yaml up -d --build
-docker compose -f nas/compose.yaml ps
-```
-
-之後也要沿用相同的 `-f nas/compose.yaml`。以下預設以根目錄 Compose 為主。
-
-## 第三步：建立管理員與自己設定的密碼
-
-**沒有預設帳號／密碼。密碼不寫入 Compose、GitHub 或 APK，由你在終端自行設定。**
-
-### 在 fnOS 圖形介面操作
-
-1. 在容器清單找到本專案的 `planwise` 容器，進入 **終端／執行命令／Console**。
-2. 開啟**互動／TTY 終端**；若需選 shell，填 `/bin/sh`。
-3. 在**容器裡面**執行：
-
-```sh
-python -m nas.manage create-user admin --admin
-```
-
-4. 分別輸入你自己的新密碼，再按 Enter：
-
-```text
-New password (12+ characters):
-Repeat password:
-```
-
-密碼長度 **12–200 字元**，兩次需相同。輸入時**不顯示字元或星號**是正常的；不用把密碼寫入指令，也不要把上面提示文字當成密碼。
-
-5. 顯示 `Account updated. Other plans were not changed.` 即成功。
-6. 回網頁，以帳號 **`admin`** 和你剛才設定的密碼登入。
-
-`admin` 是上述指令選用的帳號名，可換成自己的名稱（3–40 個英文字母、數字、點、底線或連字號）。它與 fnOS、ZeroTier、GitHub 的帳號和密碼獨立。
-
-### 在 NAS 主機終端操作
-
-尚未進入容器的 NAS SSH／終端，執行：
+**在 NAS 主機終端**，進入 Compose 目錄執行
 
 ```sh
 docker compose exec planwise python -m nas.manage create-user admin --admin
 ```
 
-方法 C 則執行：
+**在 fnOS 容器終端**，進入 `planwise` 容器，使用互動式 TTY 和 `/bin/sh`，執行
 
 ```sh
-docker compose -f nas/compose.yaml exec planwise python -m nas.manage create-user admin --admin
+python -m nas.manage create-user admin --admin
 ```
 
-不在 Compose 資料夾，可先 `docker ps` 查看容器名稱，再用：
+按 `New password` 和 `Repeat password` 提示輸入兩次同一個新密碼。輸入不會顯示星號。長度 12–200 字元，帳號為 3–40 個英文字母、數字、點、底線或連字號。看到 `Account updated. Other plans were not changed.` 後回到登入頁登入。密碼不用放入 YAML、APK 或 GitHub。
 
-```sh
-docker exec -it 你的容器名稱 python -m nas.manage create-user admin --admin
-```
-
-替換實際容器名稱。以上為替代做法，只做適合你的一種。**容器內直接執行 Python；NAS 主機才執行 Docker 指令。**
-
-### 已建立帳號／忘記密碼
-
-`Username already exists.` 表示帳號已有，重複建立不會覆寫它。忘記密碼時，在容器互動終端執行：
-
-```sh
-python -m nas.manage reset-password admin
-```
-
-NAS 主機終端則是：
+若帳號已存在，直接登入。忘記密碼時，可在 NAS 主機終端重設該帳號的密碼。這會撤銷該帳號的舊登入，行程保留。
 
 ```sh
 docker compose exec planwise python -m nas.manage reset-password admin
 ```
 
-再輸入兩次新密碼。重設會登出該帳號所有裝置，**保留行程**。已登入也可在第三頁「帳號與安全」改密碼。
+## 4. 其他使用者與 Android
 
-## 第四步：組員、手機及舊資料
+- 管理員在「事項與設定 → 邀請碼管理」產生邀請碼，當下複製給使用者。每碼限用一次，有效七天，可撤銷。
+- 使用者在登入頁選「以邀請碼建立帳號」，填邀請碼、自訂帳號和密碼。每人獨立一張表。一般帳號沒有邀請碼管理。
+- 在 Android 安裝 `Planwise-NAS-0.5.8-preview.apk`，輸入伺服器根網址，例如 `http://192.168.1.100:9473`，不加 `/healthz`、帳號或其他路徑。電腦和手機要用同一部 NAS、同一帳號。首次使用需要連線。
+- 有舊本地 Android 資料時，先在本地版匯出 JSON，在 NAS 端核對帳號、先匯出原行程，再於「事項與設定」匯入。**匯入會取代該帳號的行程**。已有 NAS 資料的常規更新完全不需要這一步。
 
-- 管理員登入後，第三頁「邀請碼管理」按「產生邀請碼」，複製當次顯示的完整代碼給新使用者。每碼只可用一次、產生後 7 天有效，未使用的可撤銷；離開後無法重新查回原碼，遺失時撤銷並產生新碼。
-- 新使用者開登入頁，按「以邀請碼建立帳號」，輸入邀請碼、自選帳號、密碼及確認密碼，成功後自動登入自己的空白表。帳號為 3–40 個英文字母、數字、點、底線或連字號；密碼 12–200 字元。
-- 邀請碼只會建立一般帳號；第三頁保留個人時間、語言、匯入匯出與更改自己的密碼，沒有邀請碼管理。管理員不會在網頁看到他人行程。
-- 電腦／手機瀏覽器用相同 NAS 地址、相同帳號，即使用同一張表。
-- **NAS APK** 首次輸入 `http://NAS的IP:9473` 後登入；外出先連 ZeroTier，可使用 NAS 的 ZeroTier IP。第三頁底部可改 NAS 地址。
-- **本地 Android APK** 是另一個應用，不需要 NAS，與 NAS 表不自動同步。
-- 舊版本第三頁匯出 JSON，再到 NAS 版第三頁匯入。只取代當前帳號，伺服器保留匯入前備份。
-- NAS APK 立即顯示內置介面與快取，背景 API 最多等待 8 秒。離線僅查看；沒有快取的首次使用者會看到登入／重連畫面，需要連線才能取得資料。
+## 5. 驗收及保存
 
-## 第五步：端口、升級與備份
+在電腦新增一件測試任務，手機同帳號重新整理，確認看到同一標題。首次啟用可用 `docker compose restart planwise` 重啟，再看帳號及任務是否仍在。資料位於容器 `/data/planwise.sqlite3`，透過持久卷留在 NAS。下一步請做一次[完整備份並核對掛載](UPGRADE.md)。
 
-`9473:8080` 左邊 **9473** 是 NAS 對外埠，右邊 **8080** 是容器內埠。若 9473 被占用，可改左邊，網頁／APK 地址也要改。
-
-舊部署若仍用 8088，可以繼續沿用舊映射；以你 Compose 左邊實際的埠為準。
-
-資料在 named volume 對應的 `/data`。**升級沿用原專案名稱和資料卷**；另一個專案可能得到空白卷，看似帳號消失。請勿執行 `docker compose down -v` 或刪除資料卷。
-
-日常第三頁匯出個人 JSON。完整資料庫備份（換成當天日期，不能覆寫同名檔）：
-
-```sh
-docker compose exec planwise python -m nas.manage backup-db /data/backup-2026-11-12.sqlite3
-docker compose cp planwise:/data/backup-2026-11-12.sqlite3 ./backup-2026-11-12.sqlite3
-```
-
-完整專案部署更新 Compose 版本後，在原專案重新建置：
-
-```sh
-docker compose up -d --build
-```
-
-方法 C 先更新完整原始碼，再 `docker compose -f nas/compose.yaml up -d --build`。從 GUI 改用終端、或兩份 Compose 互換前，先核對現有容器的專案名稱與掛載資料卷。
-
-完整步驟、資料卷核對、備份檔複製、驗證版本及 APK 升級說明，見 [0.2.0 → 0.3.0 更新教程](UPGRADE.md)。GitHub 發布不會自動更新已執行的容器。
-
-## 常見問題
-
-| 情況 | 處理 |
-| --- | --- |
-| 從未設密碼，無法登入 | 第三步建立管理員，沒有預設密碼 |
-| 密碼輸入沒反應 | 不顯示字元是正常的；確認互動／TTY 模式，輸入後 Enter |
-| 容器內 `docker: not found` | 已在容器內，直接執行 `python -m nas.manage ...` |
-| 找不到 Compose | 主機終端 `cd` 到檔案資料夾，或指定正確 `-f` |
-| 網頁打不開 | 查容器健康、NAS IP、映射埠、局域網／ZeroTier 連線 |
-| 建置卡在下載 | 查 NAS 到 GitHub／Docker Hub／Python 套件來源的連線；完整原始碼部署可減少建置對 GitHub 的依賴 |
-| 升級後空白 | 查專案名稱、資料卷和登入帳號，先保留舊卷 |
-
-本教程未宣稱已在你的 fnOS GUI 和 ZeroTier 網路實機安裝。參考：[Compose 互動終端](https://docs.docker.com/reference/cli/docker/compose/exec/)、[專案名稱與隔離](https://docs.docker.com/compose/how-tos/project-name/)。
+若看不到登入頁，先查 `docker compose ps`、日誌、綁定 IP、埠衝突和防火牆。HTTP 下若登入後返回登入頁，核對 `PLANWISE_COOKIE_SECURE=0`。自訂資料夾掛載需允許容器 UID/GID `10001:10001` 讀寫。不要將資料庫放在多台裝置共同開啟的 SMB 共用目錄。

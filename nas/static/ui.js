@@ -179,9 +179,9 @@ const TEXT={remainingLabel:['剩餘','剩余'],
   effortNote:['提前完成會釋放餘下時間。前移只是建議，你仍可繼續操作原安排。','提前完成会释放剩余时间。前移只是建议，你仍可继续操作原安排。'],
   invested:['累積投入','累计投入'],goalNote:['圓點填滿代表投入達到參考工時，不代表目標已完成。','圆点填满代表投入达到参考工时，不代表目标已完成。'],
   week:['七日','七日'],day:['單日','单日'],today:['今天','今天'],previous:['上一日','上一日'],next:['下一日','下一日'],
-  calendarNote:['半小時一格。拖動任務可調整時間；手機長按後拖動。固定事項鎖定。','半小时一格。拖动任务可调整时间；手机长按后拖动。固定事项锁定。'],
+  calendarNote:['半小時一格。拖動任務可調整時間。固定事項鎖定。','半小时一格。拖动任务可调整时间。固定事项锁定。'],
   fixed:['固定事項','固定事项'],personal:['私人時間','私人时间'],proposal:['前移建議','前移建议'],work:['已投入','已投入'],
-  proposalNote:['原安排仍然有效。展開後，半透明色顯示前移前後的位置。','原安排仍然有效。展开后，半透明色显示前移前后的位置。'],
+  proposalNote:['原安排仍然有效。確認後才會移動，半透明色代表建議時段。','原安排仍然有效。确认后才会移动，半透明色代表建议时段。'],
   showSuggestion:['查看建議','查看建议'],accept:['確認前移','确认前移'],keep:['保留原安排','保留原安排'],
   missing:['尚未安排','尚未安排'],overdue:['已逾期','已逾期'],outside_week:['本週未排完','本周未排完'],deadline_capacity:['期限前空檔不足','期限前空档不足'],
   move:['調整這段安排','调整这段安排'],date:['日期','日期'],begin:['開始時間','开始时间'],end:['結束時間','结束时间'],moveSave:['移動這段任務','移动这段任务'],
@@ -234,7 +234,7 @@ try{language=localStorage.getItem('planwise-language')||language;}catch{}
 const embedded=document.getElementById('offline-data');
 const CACHE_KEY='planwise-nas-snapshot-v1';
 let snap=embedded?JSON.parse(embedded.textContent):cached();
-let offline=!!snap,busy=false,syncing=false,dirty=false,tab=new URLSearchParams(location.search).get('tab')||'map',dayIndex=0,zoom=1,showProposal=false,remoteChanged=false;
+let offline=!!snap,busy=false,syncing=false,dirty=false,tab=new URLSearchParams(location.search).get('tab')||'map',dayIndex=0,zoom=1,remoteChanged=false;
 let authMode='login',authSubmitting=false,authEpoch=0,issuedInvite='';
 let span=new URLSearchParams(location.search).get('span')==='day'?'day':'week';
 const $=selector=>document.querySelector(selector);
@@ -243,12 +243,12 @@ const t=key=>language==='en'?(EN[key]||key):(TEXT[key]?.[language==='zh-Hans'?1:
 const time=minute=>`${String(Math.floor(minute/60)).padStart(2,'0')}:${String(minute%60).padStart(2,'0')}`;
 const weekday=index=>(language==='en'?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:language==='zh-Hans'?['周一','周二','周三','周四','周五','周六','周日']:['週一','週二','週三','週四','週五','週六','週日'])[index];
 const locale=()=>language==='en'?'en-HK':language==='zh-Hans'?'zh-CN':'zh-HK';
-function notify(message){$('#notice').textContent=message;$('#notice').classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('#notice').classList.remove('show'),6500);}
+function notify(message){$('#notice').textContent=message;$('#notice').classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('#notice').classList.remove('show'),message===t('saved')?1700:6500);}
 function cached(){try{const data=JSON.parse(localStorage.getItem(CACHE_KEY));return data?.api_version===1&&data.user&&data.view&&Array.isArray(data.state?.tasks)?data:null;}catch{return null;}}
 function clearCache(){try{localStorage.removeItem(CACHE_KEY);}catch{}}
 function adopt(data){
   if(data.api_version!==1)throw new Error('This server needs a newer client.');
-  if(!snap||snap.user.id!==data.user.id){clearCache();issuedInvite='';}
+  if(!snap||snap.user.id!==data.user.id){calendarScroll=undefined;scheduleView='grid';span='week';dayIndex=0;clearCache();issuedInvite='';}
   snap=data;language=data.state.language;offline=false;remoteChanged=false;
   authMode='login';
   const cache=structuredClone(data);delete cache.csrf;delete cache.invitations;
@@ -282,13 +282,12 @@ async function sync(force=false){
   try{
     const data=await api('/api/state');
     if(epoch!==authEpoch)return;
-    if(!force&&(!$('#bubble').hidden||dirty)&&snap&&data.user.id===snap.user.id){
+    if(!force&&(!$('#bubble').hidden||dirty||$('dialog[open]'))&&snap&&data.user.id===snap.user.id){
       if(data.version!==snap.version){remoteChanged=true;updateConnection();}
       snap.csrf=data.csrf;offline=false;updateConnection();return;
     }
-    if(!force&&snap&&!offline&&data.version===snap.version&&data.user.id===snap.user.id&&JSON.stringify(data.invitations)===JSON.stringify(snap.invitations))return;
-    const scrolling=$('.calendar-wrap')?.scrollTop;
-    adopt(data);if(force)closeBubble();render();if(scrolling!==undefined&&$('.calendar-wrap'))$('.calendar-wrap').scrollTop=scrolling;
+    if(!force&&snap&&!offline&&data.view.cutoff===snap.view.cutoff&&data.version===snap.version&&data.user.id===snap.user.id&&JSON.stringify(data.invitations)===JSON.stringify(snap.invitations))return;
+    adopt(data);if(force)closeBubble();render();
   }catch(error){
     if(epoch!==authEpoch)return;
     if(error.status===401){
@@ -304,6 +303,8 @@ async function sync(force=false){
 }
 function updateConnection(){
   const el=$('#connection');if(el)el.innerHTML=connection();
+  const refresh=$('#connection [data-cmd=refresh]');
+  if(refresh)refresh.onclick=()=>sync(true);
   if(!offline)$('#offline-banner')?.remove();
   if(offline&&snap&&!$('#offline-banner')){
     const banner=document.createElement('div');banner.id='offline-banner';banner.className='banner warn';banner.textContent=t('readOnly');
@@ -318,7 +319,7 @@ async function change(action,fields={},version=snap?.version){
   try{
     const requestId=globalThis.crypto?.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     const data=await api('/api/actions',{action,fields,version,request_id:requestId});
-    const scroll=$('.calendar-wrap')?.scrollTop;adopt(data);closeBubble();render();if(scroll!==undefined&&$('.calendar-wrap'))$('.calendar-wrap').scrollTop=scroll;notify(t('saved'));
+    adopt(data);closeBubble();render();notify(t('saved').replace(/[。.]+$/,''));
     const updated=data.state.tasks.find(x=>x.id===fields.id);
     if(updated?.awaiting&&!updated.completed&&['progress','edit_log','remove_log'].includes(action))taskBubble(updated.id,null);
     return true;
@@ -383,15 +384,113 @@ async function invitationAction(action,id){
   }catch(error){notify(error.message);}
   finally{busy=false;lockWrites();}
 }
-function render(){
+const panelStrings={
+  '關閉氣泡':['关闭气泡','Close'], '使用說明':['使用说明','Guide'], '確定刪除此任務？':['确定删除此任务？','Delete this task?'],
+  '取消':['取消','Cancel'], '刪除任務':['删除任务','Delete task'], '清除日期':['清除日期','Clear date'], '今日':['今天','Today'],
+  '上一年':['上一年','Previous year'], '下一年':['下一年','Next year'], '上一個月':['上个月','Previous month'], '下一個月':['下个月','Next month'],
+  '總覽':['总览','Overview'], '時間表':['时间表','Timetable'], '現在':['现在','Now'], '接下來':['接下来','Up next'],
+  '點日期查看當日，拖動任務可改時間。':['点日期查看当日，拖动任务可改时间。','Select a date for its day view. Drag a task to reschedule.'],
+  '選擇一天查看時間表':['选择一天查看时间表','Choose a day for details'], '語言':['语言','Language']
+};
+const tr=key=>language==='zh-Hant'?key:panelStrings[key]?.[language==='en'?1:0]||key;
+function help(text){
+  return `<button type="button" class="help" aria-label="${t('moreInfo')}"><span>ⓘ</span></button><template><p>${esc(text)}</p></template>`;
+}
+function icon(key){
+  const paths={
+    map:'M3 12h18M12 21V3M9 6l3-3 3 3M18 9l3 3-3 3M5 7h1M16 17h1',
+    schedule:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4M7 14h3m4 0h3m-10 3h3',
+    settings:'M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    add:'M4 12h16M12 4v16'
+  };
+  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+}
+function navigation(){
+  const tabs=['map','schedule','settings'].map(key=>`<button class="${tab===key?'active':''}" aria-pressed="${tab===key}" data-tab="${key}">${icon(key)}${esc(t(key))}</button>`).join('');
+  const label=esc(t(tab==='settings'?'addEvent':'addTask'));
+  return `<nav aria-label="Navigation">${tabs}<button class="create" data-write data-cmd="${tab==='settings'?'add-event':'add-task'}" aria-label="${label}">${icon('add')}<span>${label}</span></button></nav>`;
+}
+
+// Keep the scheduler's point coordinates. Place long labels before short ones
+// and draw a leader only when neither adjacent position fits.
+function layoutMap(){
+  const map=$('.map');
+  if(!map)return;
+  map.querySelector('.leaders')?.remove();
+  const width=map.clientWidth,height=map.clientHeight;
+  const nodes=[...map.querySelectorAll('.map-task')];
+  if(!nodes.length||innerWidth<=700)return;
+  const taken=[...map.querySelectorAll('.axis-label,.quadrant-label')].map(el=>({
+    x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight
+  }));
+  const points=nodes.map(node=>{
+    const label=node.querySelector('.map-name'),x=node.offsetLeft,y=node.offsetTop;
+    taken.push({x:x-12,y:y-12,w:24,h:24});
+    return {label,x,y,w:label.offsetWidth,h:label.offsetHeight};
+  });
+  const lines=[];
+  for(const point of points.sort((a,b)=>b.w-a.w)){
+    const {label,x,y,w,h}=point;
+    let best,cost=Infinity;
+    for(let d=0;d<Math.min(500,height) && d<cost;d+=h+3){
+      for(const delta of d?[d,-d]:[0]){
+        const top=Math.round(y+delta-h/2);
+        if(top<2||top+h>height-2)continue;
+        const positions=[x+14,x-w-14];
+        if(d){
+          positions.push(x-w/2);
+          for(let offset=32;offset<=Math.min(200,d*2);offset+=32)positions.push(x-w/2-offset,x-w/2+offset);
+        }
+        for(let left of positions){
+          left=Math.round(Math.max(3,Math.min(left,width-w-3)));
+          if((x<width/2?left+w>width/2-3:left<width/2+3)||
+             (y<height/2?top+h>height/2-3:top<height/2+3))continue;
+          if(taken.some(r=>left<r.x+r.w+2&&left+w+2>r.x&&top<r.y+r.h+2&&top+h+2>r.y))continue;
+          const distance=d+Math.max(0,left-x,x-left-w)+Math.abs(x-left-w/2)*.025;
+          if(distance<cost){best={x:left,y:top,w,h};cost=distance;}
+        }
+      }
+    }
+    best??={x:Math.max(0,Math.min(x+14,width-w)),y:y-h/2,w,h};
+    taken.push(best);
+    label.style.left=(19+best.x-x)+'px';
+    label.style.top=(19+best.y-y)+'px';
+    if(cost>16)lines.push(`<line x1="${x}" y1="${y}" x2="${Math.max(best.x,Math.min(x,best.x+w))}" y2="${best.y+h/2}"/>`);
+  }
+  if(lines.length)map.insertAdjacentHTML('beforeend',`<svg class="leaders" aria-hidden="true">${lines.join('')}</svg>`);
+}
+window.addEventListener('resize',()=>requestAnimationFrame(layoutMap));
+document.fonts?.ready.then(layoutMap);
+let scheduleView='grid',calendarScroll;
+function jump(hour){
+  const wrap=$('.calendar-wrap');
+  if(wrap)wrap.scrollTop=Math.max(0,hour*$('.cal-body').offsetHeight/24);
+}
+window.planwiseCloseTop=()=>{
+  if(globalThis.PlanwisePanels?.close())return true;
+  if($('#bubble').hidden)return false;
+  closeBubble();return true;
+};
+
+function render(hour){
+  const lastGrid=$('.calendar-wrap');
+  if(lastGrid)calendarScroll=lastGrid.scrollTop;
+  globalThis.PlanwisePanels?.close();
   dirty=false;
   if(snap)language=snap.state.language;
   document.documentElement.lang=language;
-  if(!snap){issuedInvite='';$('#app').innerHTML=authPage();bindAuth();return;}
+  if(!snap){issuedInvite='';$('#app').innerHTML=authPage();bindAuth();
+    $('#login-language')?.setAttribute?.('aria-label',tr('語言'));
+    globalThis.PlanwisePanels?.install($('#app'),tr);return;}
   if(!['map','schedule','settings'].includes(tab))tab='map';
-  $('#app').innerHTML=`<div class="shell"><header><div class="brand">${language==='en'?'Planwise':'留白'} <span>PLANWISE / NAS</span></div><div class="account"><span>${esc(snap.user.username)}</span><span id="connection">${connection()}</span><button class="quiet" data-cmd="logout" data-write>${esc(t('signout'))}</button></div></header><nav aria-label="Navigation">${['map','schedule','settings'].map(key=>`<button class="${tab===key?'active':''}" data-tab="${key}">${esc(t(key))}</button>`).join('')}</nav><main id="content">${offline?`<div id="offline-banner" class="banner warn">${esc(embedded?t('snapshotLabel'):t('readOnly'))} · ${new Date(snap.saved_at*1000).toLocaleString(locale())}${!embedded?` <button data-cmd="refresh">${esc(t('refresh'))}</button>`:''}</div>`:''}${tab==='map'?mapPage():tab==='schedule'?schedulePage():settingsPage()}</main><p class="foot">${esc(t('server'))}: ${esc(embedded?'offline snapshot':location.origin)} · v${snap.version}${/PlanwiseNAS/.test(navigator.userAgent)?` · <a href="/client/change-server">${esc(t('changeServer'))}</a>`:''}</p></div>`;
-  bind();lockWrites();
-  if(tab==='schedule')requestAnimationFrame(()=>{const el=$('.calendar-wrap');if(el)el.scrollTop=Math.max(0,(snap.view.cutoff/60-1)*56);});
+  $('#app').innerHTML=`<div class="shell ${tab}-shell"><header><div class="brand">${language==='en'?'Planwise':'留白'} <span>PLANWISE / NAS</span></div><div class="account"><span>${esc(snap.user.username)}</span><span id="connection">${connection()}</span><button class="quiet" data-cmd="logout" data-write>${esc(t('signout'))}</button></div></header>${navigation()}<main id="content">${offline?`<div id="offline-banner" class="banner warn">${esc(embedded?t('snapshotLabel'):t('readOnly'))} · ${new Date(snap.saved_at*1000).toLocaleString(locale())}${!embedded?` <button data-cmd="refresh">${esc(t('refresh'))}</button>`:''}</div>`:''}${tab==='map'?mapPage():tab==='schedule'?schedulePage():settingsPage()}</main><p class="foot">${esc(t('server'))}: ${esc(embedded?'offline snapshot':location.origin)} · v${snap.version}${/PlanwiseNAS/.test(navigator.userAgent)?` · <a href="/client/change-server">${esc(t('changeServer'))}</a>`:''}</p></div>`;
+  bind();globalThis.PlanwisePanels?.install($('#app'),tr);lockWrites();
+  if(tab==='map')requestAnimationFrame(layoutMap);
+  const grid=$('.calendar-wrap');
+  if(grid){
+    if(hour!=null||calendarScroll==null)jump(hour??Math.max(0,snap.view.cutoff/60-1));
+    else grid.scrollTop=calendarScroll;
+  }
 }
 const duration=m=>m===30?t('half'):m/60+' '+t('hoursUnit');
 function budget(){
@@ -411,7 +510,7 @@ function bindPoint(el){
     el.setPointerCapture(e.pointerId);
     el.onpointermove=ev=>{
       const dx=ev.clientX-e.clientX;
-      if(!active&&Math.abs(dx)<9)return;
+      if(ev.pointerId!==e.pointerId||(!active&&(Math.abs(dx)<9||Math.abs(dx)<Math.abs(ev.clientY-e.clientY))))return;
       active=true;
       x=Math.max(7,Math.min(93,left+100*dx/rect.width));
       el.style.left=x+'%';
@@ -434,9 +533,9 @@ function mapPage(){
     const cols=Math.ceil(Math.sqrt(items.length)),rows=Math.ceil(items.length/cols),right=rank<2,top=pt?.urgent??(rank===0||rank===2);
     const x=pt?pt.x/10:(right?57:8)+(i%cols+.5)/cols*35,y=pt?pt.y/5.7:(top?17:63)+(Math.floor(i/cols)+.5)/rows*25;
     const fill=task.kind==='goal'?(snap.view.progress[task.id]?.[2]||0)*100:100;
-    dots+=`<button class="map-task ${pt?.days<0?'overdue':''} ${top?'urgent':''}" style="left:${x}%;top:${y}%" data-task="${esc(task.id)}" title="${esc(task.title)}" aria-label="${esc(task.title)}"><i class="dot" style="--fill:${fill}%"></i><span class="map-name">${esc(task.title)}</span></button>`;
+    dots+=`<button class="map-task tone-${(task.important?0:2)+(top?0:1)} ${pt?.days<0?'overdue':''} ${top?'urgent':''}" style="left:${x}%;top:${y}%" data-task="${esc(task.id)}" title="${esc(task.title)}" aria-label="${esc(task.title)}"><i class="dot" style="--fill:${fill}%"></i><span class="map-name">${esc(task.title)}</span></button>`;
   }));
-  return `<div class="heading"><div><div class="eyebrow">A LITTLE ROOM TO BREATHE</div><h1>${esc(t('room'))}</h1><p class="subtitle">${esc(t('intro'))}</p></div><button class="primary" data-cmd="add-task" data-write>＋ ${esc(t('addTask'))}</button></div><div class="stats"><div><strong>${tasks.length-goals.length}</strong>${esc(t('pending'))}</div><div><strong>${goals.length}</strong>${esc(t('goals'))}</div><div><strong>${snap.state.tasks.filter(task=>task.completed).length}</strong>${esc(t('done'))}</div></div><div class="paper map-scroll"><div class="map ${tasks.length>18?'dense':''}" style="width:${zoom*100}%;height:${Math.round((innerWidth<700?400:560)*zoom)}px"><div class="wash ul"></div><div class="wash ur"></div><div class="wash ll"></div><div class="wash lr"></div><div class="axis-x"></div><div class="axis-y"></div><span class="axis-label y">${esc(t('urgent'))}</span><span class="axis-label x">${esc(t('important'))}</span>${['urgentImportant','laterImportant','urgentOther','laterOther'].map((key,i)=>`<span class="quadrant-label q${i}">${esc(t(key))}</span>`).join('')}${dots}</div></div><div class="toolbar" style="margin-top:12px"><button data-cmd="zoom-out" aria-label="${esc(t('zoomOut'))}">−</button><small>${Math.round(zoom*100)}%</small><button data-cmd="zoom-in" aria-label="${esc(t('zoomIn'))}">＋</button><span class="foot" style="margin:0">${esc(t('mapDrag'))}</span></div><details class="help"><summary>ⓘ ${t('moreInfo')}</summary>${t('riskHelp')} ${t('goalNote')}</details><details class="map-list"><summary>${t('allTasks')} · ${tasks.length}</summary>${tasks.map(task=>`<button class="task-row" data-task="${esc(task.id)}"><span>${esc(task.title)}</span><b>${esc(task.due||duration(snap.view.progress[task.id]?.[0]||0))} ›</b></button>`).join('')}</details>${!tasks.length?`<p class="empty">${esc(t('empty'))}</p>`:''}<details class="list"><summary>${esc(t('done'))} · ${snap.state.tasks.filter(task=>task.completed).length}</summary>${snap.state.tasks.filter(task=>task.completed).map(task=>`<button class="row" data-task="${esc(task.id)}">${esc(task.title)}<small>${esc(task.completed_on)}</small></button>`).join('')}</details>`;
+  return `<div class="heading"><div><div class="eyebrow">A LITTLE ROOM TO BREATHE</div><h1>${esc(t('room'))}</h1>${help(t('intro')+' '+t('riskHelp')+' '+t('goalNote'))}</div></div><div class="stats"><div><strong>${tasks.length-goals.length}</strong>${esc(t('pending'))}</div><div><strong>${goals.length}</strong>${esc(t('goals'))}</div><div><strong>${snap.state.tasks.filter(task=>task.completed).length}</strong>${esc(t('done'))}</div></div><div class="paper map-scroll"><div class="map" style="width:${zoom*100}%;height:${Math.round((innerWidth<=700?400:Math.max(520,Math.min(720,innerHeight*.61),tasks.length*17))*zoom)}px"><div class="wash ul"></div><div class="wash ur"></div><div class="wash ll"></div><div class="wash lr"></div><div class="axis-x"></div><div class="axis-y"></div><span class="axis-label y">${esc(t('urgent'))}</span><span class="axis-label x">${esc(t('important'))}</span>${['urgentImportant','laterImportant','urgentOther','laterOther'].map((key,i)=>`<span class="quadrant-label q${i}">${esc(t(key))}</span>`).join('')}${dots}</div></div><div class="toolbar" style="margin-top:12px"><button data-cmd="zoom-out" aria-label="${esc(t('zoomOut'))}">−</button><small>${Math.round(zoom*100)}%</small><button data-cmd="zoom-in" aria-label="${esc(t('zoomIn'))}">＋</button><span class="foot" style="margin:0">${esc(t('mapDrag'))}</span></div><details class="map-list"><summary>${t('allTasks')} · ${tasks.length}</summary>${tasks.map(task=>`<button class="task-row" data-task="${esc(task.id)}"><span>${esc(task.title)}</span><b>${esc(task.due||duration(snap.view.progress[task.id]?.[0]||0))} ›</b></button>`).join('')}</details>${!tasks.length?`<p class="empty">${esc(t('empty'))}</p>`:''}<details class="map-list"><summary>${esc(t('done'))} · ${snap.state.tasks.filter(task=>task.completed).length}</summary>${snap.state.tasks.filter(task=>task.completed).map(task=>`<button class="row" data-task="${esc(task.id)}">${esc(task.title)}<small>${esc(task.completed_on)}</small></button>`).join('')}</details>`;
 }
 function blockHtml(block,kind='task',ghost=false){
   const task=snap.state.tasks.find(t=>t.id===block.task_id),urgent=task&&[0,2].includes(snap.view.ranks[task.id]);
@@ -444,20 +543,61 @@ function blockHtml(block,kind='task',ghost=false){
   const payload=esc(JSON.stringify({...block,_kind:kind}));
   return `<button class="block ${block.end-block.start===30?"short-slot":""} ${kind==='task'?(urgent?'urgent':''):kind} ${ghost?'ghost '+ghost:''}" style="top:${block.start/1440*100}%;height:${(block.end-block.start)/1440*100}%" data-block="${payload}" ${ghost==='destination'?'tabindex="-1" aria-hidden="true"':''} title="${esc(title)} ${time(block.start)}–${time(block.end)}"><strong>${kind==='fixed'?'⌑ ':''}${esc(title)}</strong><small>${time(block.start)}–${time(block.end)}</small></button>`;
 }
+function overviewPanel(){
+  const {days,occurrences,preview}=snap.view;
+  const blocks=snap.state.calendar;
+  const titles=new Map(snap.state.tasks.map(task=>[task.id,task.title]));
+  const title=b=>esc(titles.get(b.task_id)||b.title);
+  const stamp=b=>`${b.date.slice(5)} · ${time(b.start)}–${time(b.end)}`;
+  const next=blocks.filter(b=>b.date>snap.view.today||b.end>snap.view.cutoff)
+    .sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)[0];
+  const bars=days.map((day,i)=>{
+    const pieces=[...occurrences,...blocks,...snap.state.work_log].filter(b=>b.date===day.date&&Number.isInteger(b.start));
+    return `<button data-view-day="${i}" data-hour="${pieces.length?Math.max(0,Math.min(...pieces.map(b=>b.start))/60-1):8}">
+      ${weekday(day.weekday)}<b>${Number(day.date.slice(-2))}</b>
+      <span>${pieces.map(b=>`<i class="${b.category||(blocks.includes(b)?'task':'work')}" title="${title(b)} ${stamp(b)}" style="top:${b.start/14.4}%;height:${(b.end-b.start)/14.4}%"></i>`).join('')}</span></button>`;
+  }).join('');
+  const changes=rows=>rows.map(b=>`<div>${title(b)} · ${stamp(b)}</div>`).join('');
+  return `<section class="overview">${budget()}
+    ${next?`<button class="upnext" data-task="${esc(next.task_id)}">${tr('接下來')} · ${stamp(next)} <b>${title(next)} ›</b></button>`:''}
+    ${snap.state.proposal?`<div class="banner"><strong>${esc(t('proposal'))}</strong><p>${esc(t('proposalNote'))}</p>
+      ${changes(preview.removed)} ↓ ${changes(preview.added)}
+      <div class="toolbar"><button class="primary" data-cmd="accept" data-write>${t('accept')}</button><button data-cmd="keep" data-write>${t('keep')}</button></div></div>`:''}
+    ${snap.view.missing.length?`<details class="list"><summary>${esc(t('missing'))} · ${snap.view.missing.length}</summary>${snap.view.missing.map(row=>`<div class="row"><button data-task="${esc(row.id)}">${esc(snap.state.tasks.find(task=>task.id===row.id)?.title)}</button><small>${esc(t(row.reason))} · ${row.minutes/60} h</small></div>`).join('')}</details>`:''}
+    <h3>${tr('選擇一天查看時間表')}</h3><div class="mini"><div class="scale">00<br>06<br>12<br>18<br>24</div>${bars}</div>
+    <div class="legend">${['deadline','fixed','personal','work','proposal'].map((key,i)=>`<span><i class="${['','fixed','private','','ghost'][i]}"></i>${esc(t(key))}</span>`).join('')}</div>
+  </section>`;
+}
 function schedulePage(){
   const days=span==='week'?snap.view.days:[snap.view.days[dayIndex]];
-  const proposal=snap.state.proposal;
-  const preview=snap.view.preview;
   const blocks=snap.state.calendar;
-  const isRemoved=block=>proposal&&showProposal&&preview.removed.some(old=>old.task_id===block.task_id&&old.date===block.date&&old.start<block.end&&old.end>block.start);
-  return `<div class="heading"><div><div class="eyebrow">ONE HALF-HOUR AT A TIME</div><h1>${esc(t('schedule'))}</h1><p class="subtitle">${esc(t('calendarNote'))}</p></div><button class="primary" data-cmd="add-task" data-write>＋ ${esc(t('addTask'))}</button></div>${budget()}<div class="toolbar" style="margin-bottom:15px"><button data-cmd="prev-day" ${dayIndex===0?'disabled':''} aria-label="${esc(t('previous'))}">←</button><button data-cmd="today">${esc(t('today'))}</button><button data-cmd="next-day" ${dayIndex===6?'disabled':''} aria-label="${esc(t('next'))}">→</button><strong>${esc(days[0].date)}${span==='week'?` — ${days.at(-1).date.slice(5)}`:''}</strong><button data-cmd="span-day" ${span==='day'?'class="primary"':''}>${esc(t('day'))}</button><button data-cmd="span-week" ${span==='week'?'class="primary"':''}>${esc(t('week'))}</button></div>${proposal?`<div class="banner"><strong>${esc(t('proposal'))}</strong><p>${esc(t('proposalNote'))}</p><button data-cmd="show-proposal">${esc(t('showSuggestion'))} ${showProposal?'−':'＋'}</button>${showProposal?`<button data-cmd="accept" data-write>${esc(t('accept'))}</button><button data-cmd="keep" data-write>${esc(t('keep'))}</button>`:''}</div>`:''}<div class="calendar-wrap ${span==='week'?'week-view':''}"><div class="cal-head"><div class="cal-corner">GMT+8</div>${days.map(day=>`<button class="day-head ${day.date===snap.view.today?'today':''} ${day.holiday?'holiday':''}" data-view-day="${snap.view.days.indexOf(day)}">${esc(weekday(day.weekday))}<b>${Number(day.date.slice(-2))}</b><small>${esc(day.holiday?language==='en'?'HK holiday':day.holiday:'')}</small></button>`).join('')}</div><div class="cal-body"><div class="times">${Array.from({length:24},(_,hour)=>`<span class="time" style="top:${hour/24*100}%">${time(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="day-col" data-date="${day.date}">${snap.view.available.filter(([date])=>date===day.date).map(([,minute])=>`<div class="free-cell" style="top:${minute/1440*100}%"></div>`).join('')}${snap.view.occurrences.filter(b=>b.date===day.date).map(b=>blockHtml(b,b.category==='private'?'private':'fixed')).join('')}${snap.state.work_log.filter(b=>b.date===day.date&&Number.isInteger(b.start)).map(b=>blockHtml(b,'work')).join('')}${blocks.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task',isRemoved(b)?"origin":false)).join('')}${proposal&&showProposal?preview.added.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task','destination')).join(''):''}${day.date===snap.view.today?`<div class="now-line" style="top:${snap.view.cutoff/1440*100}%"></div>`:''}</div>`).join('')}</div></div><div class="legend">${['deadline','fixed','personal','work','proposal'].map((key,i)=>`<span><i class="${['','fixed','private','','ghost'][i]}"></i>${esc(t(key))}</span>`).join('')}</div>${snap.view.missing.length?`<details class="list"><summary>${esc(t('missing'))} · ${snap.view.missing.length}</summary>${snap.view.missing.map(row=>`<div class="row"><button data-task="${esc(row.id)}">${esc(snap.state.tasks.find(task=>task.id===row.id)?.title)}</button><small>${esc(t(row.reason))} · ${row.minutes/60} h</small></div>`).join('')}</details>`:''}`;
+  const candidates=snap.state.proposal?snap.view.preview.added.filter(b=>
+    !blocks.some(k=>k.date===b.date&&k.start<b.end&&k.end>b.start)):[];
+  const overview=scheduleView==='overview';
+  const guide=scheduleView==='guide';
+  return `<div class="schedule-top"><strong>${days[0].date.slice(5)}${span==='week'?' – '+days.at(-1).date.slice(5):''}</strong>
+    <div class="segment"><button data-cmd="overview" aria-pressed="${overview}">${tr('總覽')}${snap.state.proposal||snap.view.missing.length?' •':''}</button>
+    <button data-cmd="grid" aria-pressed="${!overview}">${tr('時間表')}</button></div></div>
+    ${overview?overviewPanel():`<div class="jumps">
+      ${span==='day'?`<button data-cmd="span-week">‹ ${t('week')}</button>`:''}
+      ${[0,8,16].map(h=>`<button data-hour="${h}">${String(h).padStart(2,'0')}–${String(h+8).padStart(2,'0')}</button>`).join('')}
+      <button data-hour="${Math.max(0,snap.view.cutoff/60-1)}">${tr('現在')}</button>
+      <button data-cmd="guide" aria-pressed="${guide}" aria-label="${t('moreInfo')}">ⓘ</button></div>
+      ${guide?`<section class="overview"><h2>${tr('使用說明')}</h2><p>${tr('點日期查看當日，拖動任務可改時間。')}</p><p>${esc(t('calendarNote'))}</p><p>${esc(t('joinHint'))}</p><div class="legend">${['deadline','fixed','personal','work','proposal'].map((key,i)=>`<span><i class="${['','fixed','private','','ghost'][i]}"></i>${esc(t(key))}</span>`).join('')}</div><p>${esc(t('proposalNote'))}</p><button class="primary" data-cmd="grid">${tr('時間表')}</button></section>`:`<div class="calendar-wrap ${span==='week'?'week-view':''}"><div class="cal-head"><div class="cal-corner">GMT+8</div>${days.map(day=>`<button class="day-head ${day.date===snap.view.today?'today':''} ${day.holiday?'holiday':''}" data-view-day="${snap.view.days.indexOf(day)}">${esc(weekday(day.weekday))}<b>${Number(day.date.slice(-2))}</b><small>${esc(day.holiday?language==='en'?'HK holiday':day.holiday:'')}</small></button>`).join('')}</div>
+    <div class="cal-body"><div class="times">${Array.from({length:24},(_,hour)=>`<span class="time" style="top:${hour/24*100}%">${time(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="day-col" data-date="${day.date}">
+      ${snap.view.available.filter(([date])=>date===day.date).map(([,minute])=>`<div class="free-cell" style="top:${minute/1440*100}%"></div>`).join('')}
+      ${snap.view.occurrences.filter(b=>b.date===day.date).map(b=>blockHtml(b,b.category==='private'?'private':'fixed')).join('')}
+      ${snap.state.work_log.filter(b=>b.date===day.date&&Number.isInteger(b.start)).map(b=>blockHtml(b,'work')).join('')}
+      ${blocks.filter(b=>b.date===day.date).map(b=>blockHtml(b)).join('')}
+      ${candidates.filter(b=>b.date===day.date).map(b=>blockHtml(b,'task','destination')).join('')}${day.date===snap.view.today?`<div class="now-line" style="top:${snap.view.cutoff/1440*100}%"></div>`:''}</div>`).join('')}</div></div>`}`}`;
 }
 function checks(name,selected){return `<div class="weekchecks">${Array.from({length:7},(_,i)=>`<label class="check"><input type="checkbox" name="${name}" value="${i}" ${selected.includes(i)?'checked':''}>${weekday(i)}</label>`).join('')}</div>`;}
 function settingsPage(){
-  return `<div class="heading"><div><div class="eyebrow">LIFE COMES FIRST</div><h1>${esc(t('life'))}</h1><p class="subtitle">${esc(t('lifeNote'))}</p></div><button class="primary" data-cmd="add-event" data-write>＋ ${esc(t('addEvent'))}</button></div><div class="columns"><div><section class="paper card"><h2>${esc(t('fixed'))} & ${esc(t('personal'))}</h2>${snap.state.events.map(event=>`<div class="row"><button data-event="${esc(event.id)}">${event.category==='fixed'?'⌑':'☾'} ${esc(event.title)}<small>${time(event.start)}–${time(event.end%1440||1440)} · ${esc(t(event.repeat))}</small></button></div>`).join('')||`<p class="empty">${esc(t('empty'))}</p>`}</section><section class="paper card"><h2>${esc(t('prefs'))}</h2><form id="prefs-form"><label for="language">${esc(t('language'))}</label><select name="language" id="language">${languageOptions(language)}</select><p class="subtitle">${esc(t('workdayNote'))}</p>${checks('workdays',snap.state.workdays)}<button class="primary" data-write>${esc(t('save'))}</button></form><form id="policy-form"><label class="check"><input name="borrow_private" type="checkbox" value="yes" ${snap.state.borrow_private?'checked':''} data-write>${esc(t('borrow'))}</label><button data-write>${esc(t('save'))}</button></form>${snap.state.time_model==='custom'?`<hr><h3>${esc(t('windows'))}</h3><p class="subtitle">${esc(t('windowsNote'))}</p><button data-cmd="full-day" data-write>${esc(t('allDay'))}</button>`:''}${!snap.view.holidays_supported?`<p class="subtitle">${esc(t('unsupportedHolidays'))}</p>`:''}</section></div><div><section class="paper card"><h2>${esc(t('data'))}</h2><div class="form-actions"><a href="/api/export" data-download="backup">${esc(t('export'))}</a><a href="/api/offline" data-download="offline">${esc(t('snapshot'))}</a></div><p class="subtitle">${esc(t('snapshotNote'))}</p><form id="import-form"><label for="backup-file">JSON</label><input type="file" accept=".json,application/json" id="backup-file" data-write required><label class="check"><input type="checkbox" name="replace_confirm" value="yes" required data-write>${esc(t('importConfirm'))}</label><button data-write>${esc(t('import'))}</button></form></section><section class="paper card"><h2>${esc(t('security'))}</h2><form id="password-form"><label for="current-password">${esc(t('currentPassword'))}</label><input id="current-password" name="current" type="password" autocomplete="current-password" required maxlength="200" data-write><label for="new-password">${esc(t('newPassword'))}</label><input id="new-password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" required data-write><button data-write>${esc(t('changePassword'))}</button></form></section>${snap.user.is_admin?invitationPanel():''}</div></div>`;
+  return `<div class="heading"><div><div class="eyebrow">LIFE COMES FIRST</div><h1>${esc(t('life'))}</h1>${help(t('lifeNote')+' '+t('workdayNote'))}</div></div><div class="columns"><div><section class="paper card"><h2>${esc(t('fixed'))} & ${esc(t('personal'))}</h2>${snap.state.events.map(event=>`<div class="row"><button data-event="${esc(event.id)}">${event.category==='fixed'?'⌑':'☾'} ${esc(event.title)}<small>${time(event.start)}–${time(event.end%1440||1440)} · ${esc(t(event.repeat))}</small></button></div>`).join('')||`<p class="empty">${esc(t('empty'))}</p>`}</section><section class="paper card"><h2>${esc(t('prefs'))}</h2><form id="prefs-form"><label for="language">${esc(t('language'))}</label><select name="language" id="language">${languageOptions(language)}</select><p class="subtitle">${esc(t('workdayNote'))}</p>${checks('workdays',snap.state.workdays)}<button class="primary" data-write>${esc(t('save'))}</button></form><form id="policy-form"><label class="check"><input name="borrow_private" type="checkbox" value="yes" ${snap.state.borrow_private?'checked':''} data-write>${esc(t('borrow'))}</label><button data-write>${esc(t('save'))}</button></form>${snap.state.time_model==='custom'?`<hr><h3>${esc(t('windows'))}</h3><p class="subtitle">${esc(t('windowsNote'))}</p><button data-cmd="full-day" data-write>${esc(t('allDay'))}</button>`:''}${!snap.view.holidays_supported?`<p class="subtitle">${esc(t('unsupportedHolidays'))}</p>`:''}</section></div><div><section class="paper card"><h2>${esc(t('data'))}</h2><div class="form-actions"><a href="/api/export" data-download="backup">${esc(t('export'))}</a><a href="/api/offline" data-download="offline">${esc(t('snapshot'))}</a></div><p class="subtitle">${esc(t('snapshotNote'))}</p><form id="import-form"><label for="backup-file">JSON</label><input type="file" accept=".json,application/json" id="backup-file" data-write required><label class="check"><input type="checkbox" name="replace_confirm" value="yes" required data-write>${esc(t('importConfirm'))}</label><button data-write>${esc(t('import'))}</button></form></section><section class="paper card"><h2>${esc(t('security'))}</h2><form id="password-form"><label for="current-password">${esc(t('currentPassword'))}</label><input id="current-password" name="current" type="password" autocomplete="current-password" required maxlength="200" data-write><label for="new-password">${esc(t('newPassword'))}</label><input id="new-password" name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" required data-write><button data-write>${esc(t('changePassword'))}</button></form></section>${snap.user.is_admin?invitationPanel():''}</div></div>`;
 }
 function openBubble(html,anchor){
   const bubble=$('#bubble');bubble.innerHTML=`<button class="close" aria-label="${esc(t('close'))}">×</button><div class="error" role="alert" hidden></div>${html}`;bubble.hidden=false;
+  globalThis.PlanwisePanels?.install(bubble,tr);
   const rect=anchor?.getBoundingClientRect()||{left:innerWidth/2,top:innerHeight/3,width:0,height:0};
   const x=Math.max(10,Math.min(innerWidth-bubble.offsetWidth-10,rect.left+rect.width/2-bubble.offsetWidth/2));
   const y=Math.max(10,Math.min(innerHeight-bubble.offsetHeight-12,rect.top+rect.height/2-30));
@@ -466,7 +606,7 @@ function openBubble(html,anchor){
 }
 function closeBubble(){$('#bubble').hidden=true;$('#bubble').innerHTML='';}
 const input=(key,label,value='',type='text',extra='')=>`<label for="field-${key}">${esc(t(label))}</label><input id="field-${key}" name="${key}" type="${type}" value="${esc(value)}" ${extra}>`;
-function times(name,value=0){return `<select name="${name}">${Array.from({length:49},(_,i)=>`<option value="${time(i*30)}" ${i*30===value?'selected':''}>${time(i*30)}</option>`).join('')}</select>`;}
+function times(name,value=0){return `<select data-clock name="${name}">${Array.from({length:name==='event_end'?49:48},(_,i)=>`<option value="${time(i*30)}" ${i*30===value?'selected':''}>${time(i*30)}</option>`).join('')}</select>`;}
 function fieldsFrom(form){const result={};for(const [key,value] of new FormData(form)){if(result[key]!==undefined)result[key]=[].concat(result[key],value);else result[key]=value;}return result;}
 function editTask(task,anchor){
   task=task||{id:'',title:'',course:'',kind:'deadline',due:snap.view.today,start:'',minutes:60,important:true,target_minutes:600};
@@ -474,7 +614,7 @@ function editTask(task,anchor){
   openBubble(`<div class="eyebrow">A LITTLE THING ON YOUR MIND</div><h2>${esc(t(task.id?'edit':'addTask'))}</h2><form id="task-form"><input type="hidden" name="id" value="${esc(task.id)}">${input('title','title',task.title,'text','required maxlength="100"')}<label>${esc(t('type'))}</label><select name="kind"><option value="deadline" ${task.kind==='deadline'?'selected':''}>${esc(t('deadline'))}</option><option value="goal" ${task.kind==='goal'?'selected':''}>${esc(t('goal'))}</option></select><div id="deadline-fields">${input('due','due',task.due||snap.view.today,'date')}${input('hours',task.id?'hours':'estimateLabel',task.minutes/60||1,'number','min="0.5" max="1000" step="0.5"')}</div><div id="goal-fields">${input('target_hours','target',task.target_minutes/60||10,'number','min="0.5" max="1000" step="0.5"')}</div><details class="advanced"><summary>${t('moreOptions')}</summary>${input('course','course',task.course,'text','maxlength="60"')}${input('start','startDate',task.start,'date')}<label class="check"><input type="checkbox" name="important" value="yes" ${task.important?'checked':''}>${esc(t('isImportant'))}</label></details><button class="primary" data-write>${esc(t('save'))}</button></form>${task.id?`<div class="form-actions"><button class="danger" id="delete-task" data-write>${esc(t('remove'))}</button></div>`:''}`,anchor);
   const form=$('#task-form');const toggle=()=>{$('#deadline-fields').hidden=form.elements.kind.value!=='deadline';$('#goal-fields').hidden=form.elements.kind.value!=='goal';};form.elements.kind.onchange=toggle;toggle();
   form.onsubmit=event=>{event.preventDefault();const data=fieldsFrom(form);data.important=data.important||'no';change('save',data,version);};
-  if($('#delete-task'))$('#delete-task').onclick=()=>{if(confirm(t('confirmDelete')))change('delete',{id:task.id},version);};
+  if($('#delete-task'))$('#delete-task').onclick=async()=>{if(await PlanwisePanels.confirmDelete(tr,t('confirmDelete'),t('remove')))change('delete',{id:task.id},version);};
 }
 const durations=[[30,'half'],[60,'oneHour'],[120,'twoHours']];
 function partFields({start,end}){
@@ -499,7 +639,7 @@ function logBubble(row,anchor){
     <button class="quiet" id="remove-log" data-write>${esc(t('undoLog'))}</button>`,anchor);
 
   $('#log-edit').onsubmit=e=>{e.preventDefault();change('edit_log',{...key,...fieldsFrom(e.target)},version);};
-  $('#remove-log').onclick=()=>{if(confirm(t('undoLog')+'?'))change('remove_log',key,version);};
+  $('#remove-log').onclick=async()=>{if(await PlanwisePanels.confirmDelete(tr,t('undoLog')+'?',t('undoLog')))change('remove_log',key,version);};
 }
 function taskBubble(id,anchor,block){
   const task=snap.state.tasks.find(task=>task.id===id);if(!task)return;const version=snap.version;
@@ -535,7 +675,7 @@ function taskBubble(id,anchor,block){
   bindLogs();
   $('#complete-task').onclick=()=>change('complete',{id:task.id},version);
   $('#progress-form').onsubmit=event=>{event.preventDefault();change('progress',{...fieldsFrom(event.target),id:task.id},version);};
-  if($('#trash'))$('#trash').onclick=()=>{if(confirm(t('confirmTrash')))change('delete',{id},version);};
+  if($('#trash'))$('#trash').onclick=async()=>{if(await PlanwisePanels.confirmDelete(tr))change('delete',{id},version);};
   if(block){
     const source={id,source_date:block.date,source_start:time(block.start),source_end:time(block.end)};
     document.querySelectorAll('[data-cut]').forEach(b=>b.onclick=()=>change('cut_tail',{...source,duration:b.dataset.cut},version));
@@ -548,7 +688,7 @@ function editEvent(item,anchor){
   openBubble(`<div class="eyebrow">LIFE COMES FIRST</div><h2>${esc(t(item.id?'editSeries':'addEvent'))}</h2><form id="event-form"><input type="hidden" name="id" value="${esc(item.id)}">${input('title','title',item.title,'text','required maxlength="100"')}<label>${esc(t('type'))}</label><select name="category">${['fixed','private'].map(key=>`<option value="${key}" ${item.category===key?'selected':''}>${esc(t(key==='private'?'personal':key))}</option>`).join('')}</select>${input('date','date',item.date,'date','required')}<div class="form-grid"><div><label>${esc(t('begin'))}</label>${times('event_start',item.start)}</div><div><label>${esc(t('end'))}</label>${times('event_end',item.end>1440?item.end-1440:item.end)}</div></div><label>${esc(t('repeat'))}</label><select name="repeat">${['none','daily','weekly','monthly','workdays','holidays'].map(rule=>`<option value="${rule}" ${item.repeat===rule?'selected':''}>${esc(t(rule))}</option>`).join('')}</select><div id="weekly-days"><label>${esc(t('weekdays'))}</label>${checks('weekdays',item.weekdays)}</div>${input('until','until',item.until,'date')}<p class="subtitle">${esc(t('eventNote'))}</p><button class="primary" data-write>${esc(t('saveSeries'))}</button></form>${item.id?`<div class="form-actions"><button class="danger" id="delete-event" data-write>${esc(t('deleteSeries'))}</button></div>`:''}`,anchor);
   const form=$('#event-form');const toggle=()=>$('#weekly-days').hidden=form.elements.repeat.value!=='weekly';form.elements.repeat.onchange=toggle;toggle();
   form.onsubmit=event=>{event.preventDefault();change('save_event',fieldsFrom(form),version);};
-  if(item.id)$('#delete-event').onclick=()=>{if(confirm(t('confirmDelete')))change('delete_event',{id:item.id},version);};
+  if(item.id)$('#delete-event').onclick=async()=>{if(await PlanwisePanels.confirmDelete(tr,t('confirmDelete'),$('#delete-event').textContent))change('delete_event',{id:item.id},version);};
 }
 function eventBubble(block,anchor){
   const event=snap.state.events.find(event=>event.id===block.event_id);if(!event)return;const version=snap.version;
@@ -557,14 +697,19 @@ function eventBubble(block,anchor){
   $('#cancel-once').onclick=()=>change('cancel_occurrence',{id:event.id,occurrence_date:block.occurrence_date},version);
 }
 function bind(){
+  document.querySelectorAll('button.help').forEach(el=>el.onclick=()=>PlanwisePanels.help(el,tr));
+  document.querySelectorAll('[data-hour]:not([data-view-day])').forEach(el=>el.onclick=()=>{
+    if(scheduleView==='grid')jump(+el.dataset.hour);
+    else {scheduleView='grid';render(+el.dataset.hour);}
+  });
   document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{tab=el.dataset.tab;closeBubble();render();window.scrollTo(0,0);if(!embedded)history.replaceState(null,'',`/?tab=${tab}`);});
-  document.querySelectorAll('[data-view-day]').forEach(el=>el.onclick=()=>{dayIndex=Number(el.dataset.viewDay);span='day';closeBubble();render();});
+  document.querySelectorAll('[data-view-day]').forEach(el=>el.onclick=()=>{dayIndex=Number(el.dataset.viewDay);span='day';scheduleView='grid';closeBubble();render(el.dataset.hour==null?null:+el.dataset.hour);});
   document.querySelectorAll('[data-task]').forEach(el=>{el.onclick=()=>{if(!el.dataset.moved)taskBubble(el.dataset.task,el);};if(el.classList.contains('map-task'))bindPoint(el);});
   document.querySelectorAll('[data-event]').forEach(el=>el.onclick=()=>editEvent(snap.state.events.find(item=>item.id===el.dataset.event),el));
   document.querySelectorAll('[data-cmd]').forEach(el=>el.onclick=()=>command(el.dataset.cmd,el));
   document.querySelectorAll('[data-block]').forEach(el=>{
     const block=JSON.parse(el.dataset.block);el.onclick=()=>{if(el.dataset.dragged==='yes'){delete el.dataset.dragged;return;}if(block._kind==='task')taskBubble(block.task_id,el,block);else if(block._kind==='work')logBubble(block,el);else if(block._kind==='fixed'||block._kind==='private')eventBubble(block,el);};
-    if(!offline&&(block._kind==='task'||block._kind==='private')&&!el.classList.contains('destination'))drag(el,block);
+    if(!embedded&&(block._kind==='task'||block._kind==='private')&&!el.classList.contains('destination'))drag(el,block);
   });
   if($('#prefs-form'))$('#prefs-form').onsubmit=event=>{event.preventDefault();const fields=fieldsFrom(event.target);fields.workdays=[].concat(fields.workdays||[]);change('save_settings',fields);};
   if($('#policy-form'))$('#policy-form').onsubmit=event=>{event.preventDefault();change('save_policy',fieldsFrom(event.target));};
@@ -582,11 +727,10 @@ async function command(cmd,anchor){
   if(cmd==='add-event')return editEvent(null,anchor);
   if(cmd==='zoom-in')zoom=Math.min(2,zoom+.25);
   if(cmd==='zoom-out')zoom=Math.max(.75,zoom-.25);
-  if(cmd==='span-day')span='day';if(cmd==='span-week')span='week';
-  if(cmd==='today'){dayIndex=0;}
-  if(cmd==='prev-day'){dayIndex=Math.max(0,dayIndex-1);span='day';}
-  if(cmd==='next-day'){dayIndex=Math.min(6,dayIndex+1);span='day';}
-  if(cmd==='show-proposal')showProposal=!showProposal;
+  if(cmd==='span-day'){span='day';scheduleView='grid';}
+  if(cmd==='span-week'){span='week';scheduleView='grid';}
+  if(cmd==='overview'||cmd==='grid')scheduleView=cmd;
+  if(cmd==='guide')scheduleView=scheduleView==='guide'?'grid':'guide';
   if(cmd==='accept'||cmd==='keep')return change(cmd==='accept'?'confirm_move':'keep_plan',{revision:snap.state.proposal.id});
   if(cmd==='full-day')return change('full_day',{});
   render();
@@ -610,8 +754,11 @@ function drag(el,block){
     if(event.pointerType==='touch')timer=setTimeout(activate,400);
     function move(e){
       if(e.pointerId!==event.pointerId)return;
-      if(!active){if(Math.hypot(e.clientX-startX,e.clientY-startY)>7){clearTimeout(timer);if(event.pointerType!=='touch')activate();}else return;}
-      if(!active)return;e.preventDefault();el.style.pointerEvents='none';const col=document.elementFromPoint(e.clientX,e.clientY)?.closest('.day-col');el.style.pointerEvents='';
+      if(!active){
+        if(Math.hypot(e.clientX-startX,e.clientY-startY)<=7)return;
+        clearTimeout(timer);activate();
+      }
+      e.preventDefault();el.style.pointerEvents='none';const col=document.elementFromPoint(e.clientX,e.clientY)?.closest('.day-col');el.style.pointerEvents='';
       target=null;
       label.hidden=true;
       el.style.transform='';
@@ -644,9 +791,9 @@ function drag(el,block){
     el.addEventListener('pointermove',move,{passive:false});el.addEventListener('pointerup',end);el.addEventListener('pointercancel',abort);
   });
 }
-document.addEventListener('input',event=>{if(event.target.closest('form'))dirty=true;});
-document.addEventListener('keydown',event=>{if(event.key==='Escape')closeBubble();});
-document.addEventListener('pointerdown',event=>{if(!$('#bubble').hidden&&!$('#bubble').contains(event.target)&&!event.target.closest('[data-task],[data-block],[data-event],[data-cmd]'))closeBubble();});
+document.addEventListener('input',event=>{if(event.target.closest('#app form'))dirty=true;});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('dialog[open]'))closeBubble();});
+document.addEventListener('pointerdown',event=>{if(!$('#bubble').hidden&&!$('#bubble').contains(event.target)&&!event.target.closest('dialog,[data-task],[data-block],[data-event],[data-cmd]'))closeBubble();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync();});
 window.addEventListener('online',()=>sync());window.addEventListener('offline',()=>{if(!embedded)markOffline();});
 setInterval(()=>{if(document.visibilityState==='visible')sync();},15000);
@@ -669,7 +816,7 @@ function updateReceipt(form){
   if(panel.dataset.auto==='1' && amount.validity.valid && day.value===panel.dataset.today){
     // When the user hasn't chosen a start, keep the same session end.
     const m=Math.max(0,Number(panel.dataset.start)+30-Number(amount.value)*60);
-    field.value=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    field.value=time(m);field.dispatchEvent(new Event('change'));
   }
   const [hh,mm]=field.value.split(':').map(Number);
   const end=hh*60+mm+60*Number(amount.value);
